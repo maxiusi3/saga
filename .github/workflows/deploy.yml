@@ -51,6 +51,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Shared tests and offline AI eval
+        run: npm test --workspace=packages/shared -- --runInBand && node scripts/ai-eval.mjs
+
       - name: Web tests
         run: npm test --workspace=packages/web -- --runInBand
 

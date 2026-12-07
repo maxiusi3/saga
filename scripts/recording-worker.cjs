@@ -81,7 +81,7 @@ async function loadWorker(kind = 'recordings') {
 async function main(args = process.argv.slice(2)) {
   if (args.length > 1 || args.some(arg => !['--check', '--once', '--help'].includes(arg))) throw new Error('recording_worker_arguments')
   if (args[0] === '--help') {
-    console.log('Usage: npm run worker:recordings -- [--check | --once]\nRequires SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RECORDING_WORKER_ID, RECORDING_FFMPEG_PATH. See docs/recording-worker.md.')
+    console.log('Usage: npm run worker:recordings -- [--check | --once]\nRequires SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RECORDING_WORKER_ID, RECORDING_FFMPEG_PATH.')
     return
   }
   const config = readRecordingWorkerConfig()

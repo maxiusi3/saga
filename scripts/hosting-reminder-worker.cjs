@@ -22,7 +22,7 @@ function pause(ms, signal) {
 }
 async function main(args = process.argv.slice(2)) {
   if (args.length > 1 || args.some(arg => !['--check','--once','--help'].includes(arg))) throw new Error('hosting_reminder_arguments')
-  if (args[0] === '--help') { console.log('Usage: npm run worker:hosting-reminders -- [--check | --once]\nRequires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. Email is disabled by default. See docs/hosting-reminders.md.'); return }
+  if (args[0] === '--help') { console.log('Usage: npm run worker:hosting-reminders -- [--check | --once]\nRequires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. Email is disabled by default.'); return }
   const options = config(), controller = new AbortController(), stop = () => controller.abort()
   process.on('SIGINT', stop); process.on('SIGTERM', stop)
   let runtime

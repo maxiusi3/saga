@@ -27,7 +27,7 @@ function pause(ms, signal) {
 }
 async function main(args = process.argv.slice(2)) {
   if (args.length > 1 || args.some(arg => !['--check', '--once', '--help'].includes(arg))) throw new Error('publication_worker_arguments')
-  if (args[0] === '--help') { console.log('Usage: npm run worker:publications -- [--check | --once]\nRequires SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and ARCHIVE_SPOOL_DIR. See docs/publication-worker.md.'); return }
+  if (args[0] === '--help') { console.log('Usage: npm run worker:publications -- [--check | --once]\nRequires SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and ARCHIVE_SPOOL_DIR.'); return }
   const options = config(), controller = new AbortController(), stop = () => controller.abort()
   process.on('SIGINT', stop); process.on('SIGTERM', stop)
   const priorFont = process.env.ARCHIVE_FONT_PATH

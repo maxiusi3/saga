@@ -15,7 +15,7 @@ function config(env = process.env) {
 }
 async function main(args = process.argv.slice(2)) {
   if (args.length > 1 || args.some(a => !['--check', '--once', '--help'].includes(a))) throw new Error('media_deletion_worker_arguments')
-  if (args[0] === '--help') { console.log('Usage: npm run worker:deletions -- [--check | --once]\nRequires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. See docs/media-deletion-worker.md.'); return }
+  if (args[0] === '--help') { console.log('Usage: npm run worker:deletions -- [--check | --once]\nRequires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.'); return }
   const options = config(), controller = new AbortController(), stop = () => controller.abort()
   process.on('SIGINT', stop); process.on('SIGTERM', stop)
   let runtime
