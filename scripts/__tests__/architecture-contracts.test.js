@@ -118,6 +118,8 @@ test('LLM provider client is restricted to ai-runner.ts and text AI routes use r
     if (nonTextAiRoutes.has(relative)) continue
     const content = fs.readFileSync(routeFile, 'utf8')
     assert.match(content, /\brequireAiRequest\b/, `${relative} must call requireAiRequest`)
+    assert.match(content, /\bparseAiJsonObject\b/, `${relative} must parse JSON bodies via parseAiJsonObject (400 on malformed/non-object JSON)`)
+    assert.doesNotMatch(content, /\brequest\.json\(/, `${relative} must use parseAiJsonObject instead of raw request.json()`)
     assert.match(content, /\bresolveRouteAiAudit\b/, `${relative} must call resolveRouteAiAudit`)
     assert.match(content, /\brunAiTask\b/, `${relative} must invoke runAiTask`)
     assert.doesNotMatch(

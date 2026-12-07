@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { fallbackRealtimeFollowup, realtimeFollowupTask } from '@saga/shared/ai'
 import { resolveRouteAiAudit } from '@/lib/server/ai-audit'
 import { jsonWithRateLimit, requireAiRequest } from '@/lib/server/ai-guard'
+import { parseAiJsonObject } from '@/lib/server/ai-request-body'
 import { AiTaskError, isTextAiConfigured, runAiTask } from '@/lib/server/ai-runner'
 
 const MIN_TRANSCRIPT_CHARS = 6
@@ -10,11 +11,14 @@ export async function POST(request: NextRequest) {
     const guard = await requireAiRequest(request, 'realtime-prompt')
     if (!guard.ok) return guard.response
 
+    const parsedBody = await parseAiJsonObject(request, guard.headers)
+    if (!parsedBody.ok) return parsedBody.response
+
     try {
-        const body = await request.json()
-        const transcript = typeof body?.transcript === 'string' ? body.transcript : ''
-        const language = typeof body?.language === 'string' ? body.language : 'en'
-        const previousPrompts: string[] = Array.isArray(body?.previousPrompts)
+        const body = parsedBody.body
+        const transcript = typeof body.transcript === 'string' ? body.transcript : ''
+        const language = typeof body.language === 'string' && body.language.trim().length > 0 ? body.language.trim() : 'en'
+        const previousPrompts: string[] = Array.isArray(body.previousPrompts)
             ? body.previousPrompts.filter((item: unknown): item is string => typeof item === 'string')
             : []
 

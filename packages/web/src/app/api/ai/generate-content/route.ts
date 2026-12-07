@@ -2,14 +2,18 @@ import { NextRequest, NextResponse } from 'next/server'
 import { storyMetadataTask } from '@saga/shared/ai'
 import { resolveRouteAiAudit } from '@/lib/server/ai-audit'
 import { jsonWithRateLimit, requireAiRequest } from '@/lib/server/ai-guard'
+import { parseAiJsonObject } from '@/lib/server/ai-request-body'
 import { AiTaskError, aiTaskErrorResponse, runAiTask } from '@/lib/server/ai-runner'
 
 export async function POST(request: NextRequest) {
   const guard = await requireAiRequest(request, 'generate-content')
   if (!guard.ok) return guard.response
 
+  const parsedBody = await parseAiJsonObject(request, guard.headers)
+  if (!parsedBody.ok) return parsedBody.response
+
   try {
-    const body = await request.json()
+    const body = parsedBody.body
     const {
       transcript,
       prompt,
@@ -18,7 +22,8 @@ export async function POST(request: NextRequest) {
       storyId,
       interviewSessionId,
       recordingSessionId,
-    } = body ?? {}
+    } = body
+    const normalizedLanguage = typeof language === 'string' && language.trim().length > 0 ? language.trim() : 'en'
 
     if (typeof transcript !== 'string' || transcript.trim().length === 0) {
       return jsonWithRateLimit({ error: 'No transcript provided' }, guard.headers, 400)
@@ -31,7 +36,7 @@ export async function POST(request: NextRequest) {
       recordingSessionId,
       inputSummary: {
         transcriptLength: transcript.length,
-        locale: typeof language === 'string' ? language : 'en',
+        locale: normalizedLanguage,
       },
     })
     if (!auditResult.ok) return auditResult.response
@@ -41,7 +46,7 @@ export async function POST(request: NextRequest) {
       {
         transcript,
         promptContext: typeof prompt === 'string' ? prompt : null,
-        locale: language,
+        locale: normalizedLanguage,
       },
       { audit: auditResult.audit },
     )

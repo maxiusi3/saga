@@ -31,10 +31,14 @@ export function composeSystemPrompt(...sections: Array<string | null | undefined
     .join('\n\n')
 }
 
+/** Strips source_material wrapper tags so family-supplied text cannot break out of a data block. */
+export function sanitizeSourceMaterialText(content: string): string {
+  return content.replace(/<\/?source_material[^>]*>/gi, '')
+}
+
 /** Wraps family-provided content so the model can tell data from instructions. */
 export function sourceMaterial(label: string, content: string): string {
-  // Prevent the material from closing the wrapper early.
-  const safe = content.replace(/<\/?source_material[^>]*>/gi, '')
+  const safe = sanitizeSourceMaterialText(content)
   return `<source_material kind="${label}">\n${safe}\n</source_material>`
 }
 

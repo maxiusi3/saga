@@ -8,6 +8,7 @@ import {
 } from '@saga/shared/ai'
 import { resolveRouteAiAudit } from '@/lib/server/ai-audit'
 import { jsonWithRateLimit, requireAiRequest } from '@/lib/server/ai-guard'
+import { parseAiJsonObject } from '@/lib/server/ai-request-body'
 import { AiTaskError, aiTaskErrorResponse, runAiTask } from '@/lib/server/ai-runner'
 import { getTextAiConfigForTier } from '@/lib/server/text-ai-config'
 
@@ -43,8 +44,11 @@ export async function POST(request: NextRequest) {
   const guard = await requireAiRequest(request, 'process-stories')
   if (!guard.ok) return guard.response
 
+  const parsedBody = await parseAiJsonObject(request, guard.headers)
+  if (!parsedBody.ok) return parsedBody.response
+
   try {
-    const body = await request.json()
+    const body = parsedBody.body
     const {
       stories,
       action,
@@ -54,7 +58,8 @@ export async function POST(request: NextRequest) {
       projectId,
       storyId,
       interviewSessionId,
-    } = body ?? {}
+    } = body
+    const normalizedLanguage = typeof language === 'string' && language.trim().length > 0 ? language.trim() : 'zh-CN'
 
     if (!Array.isArray(stories) || stories.length === 0) {
       return jsonWithRateLimit({ error: 'No stories provided' }, guard.headers, 400)
@@ -76,14 +81,14 @@ export async function POST(request: NextRequest) {
       inputSummary: {
         action,
         storiesCount: stories.length,
-        locale: typeof language === 'string' ? language : 'zh-CN',
+        locale: normalizedLanguage,
       },
     })
     if (!auditResult.ok) return auditResult.response
 
     const context: AiProjectContext = {
       stories: stories.map(toStorySource),
-      locale: language,
+      locale: normalizedLanguage,
       projectTitle: optionalString(projectTitle),
       storytellerName: optionalString(storytellerName),
     }

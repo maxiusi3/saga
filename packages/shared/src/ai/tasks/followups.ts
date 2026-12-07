@@ -1,4 +1,4 @@
-import { buildMessages, composeSystemPrompt, INTERVIEW_QUESTION_PRINCIPLES, sourceMaterial } from '../base'
+import { buildMessages, composeSystemPrompt, INTERVIEW_QUESTION_PRINCIPLES, sanitizeSourceMaterialText, sourceMaterial } from '../base'
 import { languageInstruction, normalizeAiLocale } from '../language'
 import { asObject, optionalTextList, parseJsonObject, reportedConfidence, requiredText } from '../parse'
 import { projectMessages, type AiProjectContext } from '../stories'
@@ -35,18 +35,26 @@ Reply with the prompt text only: no quotes, labels or explanation.`
 
 export const realtimeFollowupTask: AiTaskDefinition<RealtimeFollowupInput, string> = {
   id: 'followup_realtime',
-  version: '2026-11-17.1',
+  version: '2026-12-07.1',
   agentType: 'interview',
   tier: 'realtime',
   responseFormat: 'text',
   temperature: 0.7,
   maxOutputTokens: 80,
   buildMessages(input) {
-    const previous = (input.previousPrompts ?? []).filter(item => typeof item === 'string' && item.trim()).slice(-20)
+    const previous = Array.isArray(input.previousPrompts)
+      ? input.previousPrompts
+          .filter((item): item is string => typeof item === 'string')
+          .map(item => sanitizeSourceMaterialText(item).replace(/[\r\n]+/g, ' ').trim())
+          .filter(Boolean)
+          .slice(-20)
+      : []
     return buildMessages(
       composeSystemPrompt(REALTIME_INSTRUCTIONS, languageInstruction(input.locale)),
       [
-        previous.length ? `Questions already asked (do not repeat):\n${previous.map(item => `- ${item}`).join('\n')}` : null,
+        previous.length
+          ? `Questions already asked (do not repeat):\n${previous.map(item => `- ${item}`).join('\n')}`
+          : null,
         sourceMaterial('live_transcript', input.transcript),
       ].filter(Boolean).join('\n\n'),
     )

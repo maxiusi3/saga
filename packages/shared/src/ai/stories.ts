@@ -1,4 +1,4 @@
-import { buildMessages, composeSystemPrompt, sourceMaterial } from './base'
+import { buildMessages, composeSystemPrompt, sanitizeSourceMaterialText, sourceMaterial } from './base'
 import { aiLanguageName, languageInstruction } from './language'
 import { AiOutputError } from './types'
 import { optionalText } from './parse'
@@ -35,9 +35,11 @@ export function formatStoriesForPrompt(stories: AiStorySource[]): string {
 }
 
 export function projectHeader(context: AiProjectContext): string {
+  const title = sanitizeSourceMaterialText(context.projectTitle ?? '').trim() || 'Family biography'
+  const storyteller = sanitizeSourceMaterialText(context.storytellerName ?? '').trim() || 'Family member'
   return [
-    `Project: ${context.projectTitle?.trim() || 'Family biography'}`,
-    `Storyteller: ${context.storytellerName?.trim() || 'Family member'}`,
+    `Project: ${title}`,
+    `Storyteller: ${storyteller}`,
     `Fallback language: ${aiLanguageName(context.locale)}`,
   ].join('\n')
 }

@@ -1,4 +1,4 @@
-import { buildMessages, composeSystemPrompt, INTERVIEW_QUESTION_PRINCIPLES, sourceMaterial } from '../base'
+import { buildMessages, composeSystemPrompt, INTERVIEW_QUESTION_PRINCIPLES, sanitizeSourceMaterialText, sourceMaterial } from '../base'
 import { languageInstruction } from '../language'
 import { optionalTextList, parseJsonObject, reportedConfidence, requiredText } from '../parse'
 import type { AiTaskDefinition } from '../types'
@@ -35,14 +35,16 @@ Respond with a single JSON object: {"title": string, "summary": string, "comfort
 
 export const storyMetadataTask: AiTaskDefinition<StoryMetadataInput, StoryMetadataOutput> = {
   id: 'story_metadata',
-  version: '2026-11-17.1',
+  version: '2026-12-07.1',
   agentType: 'editor_librarian',
   tier: 'standard',
   responseFormat: 'json',
   temperature: 0.5,
   maxOutputTokens: 800,
   buildMessages(input) {
-    const context = input.promptContext?.trim()
+    const context = typeof input.promptContext === 'string'
+      ? sanitizeSourceMaterialText(input.promptContext).replace(/[\r\n]+/g, ' ').trim()
+      : ''
     return buildMessages(
       composeSystemPrompt(INSTRUCTIONS, languageInstruction(input.locale)),
       [
