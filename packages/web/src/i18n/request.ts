@@ -19,11 +19,25 @@ export default getRequestConfig(async ({ requestLocale }) => {
     }
   };
 
-  // Merge English defaults first, then overlay target locale.
-  const merge = (base: Record<string, unknown>, overlay: Record<string, unknown>) => ({
-    ...base,
-    ...overlay,
-  });
+  const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
+  // Recursively merge English defaults first, then overlay target locale.
+  const merge = (
+    base: Record<string, unknown>,
+    overlay: Record<string, unknown>,
+  ): Record<string, unknown> => {
+    const out: Record<string, unknown> = { ...base };
+    for (const [key, value] of Object.entries(overlay)) {
+      const existing = out[key];
+      if (isPlainObject(existing) && isPlainObject(value)) {
+        out[key] = merge(existing, value);
+      } else {
+        out[key] = value;
+      }
+    }
+    return out;
+  };
 
   return {
     locale,

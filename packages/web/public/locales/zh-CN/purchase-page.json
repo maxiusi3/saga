@@ -20,25 +20,25 @@
     }
   },
   "pricing": {
-    "title": "选择您的套餐",
-    "subtitle": "创建精美家族传记所需的一切。",
+    "title": "Choose Your Package",
+    "subtitle": "免费家庭试点期间暂停线上付费。",
     "package": {
-      "title": "家族传奇套餐",
-      "subtitle": "完整的家族传记解决方案，配备AI驱动的故事讲述",
-      "price": "$209",
-      "period": "一次性",
+      "title": "免费家庭试点",
+      "subtitle": "协助完成一位讲述者的第一段故事（原声 + 整理文字）",
+      "price": "试点免费",
+      "period": "试点期间不收费",
       "features": {
-        "unlimitedProjects": "创建无限项目",
-        "unlimitedMembers": "邀请无限家庭成员",
-        "aiPrompts": "AI驱动的故事提示",
-        "transcription": "专业转录",
-        "photoAudio": "照片和音频集成",
-        "cloudStorage": "安全云存储",
-        "mobileWeb": "移动和网页访问",
-        "oneYear": "1年互动服务",
-        "archival": "永久存档模式访问"
+        "unlimitedProjects": "Create unlimited projects",
+        "unlimitedMembers": "Invite unlimited family members",
+        "aiPrompts": "AI-powered story prompts",
+        "transcription": "Professional transcription",
+        "photoAudio": "Photo and audio integration",
+        "cloudStorage": "Secure cloud storage",
+        "mobileWeb": "Mobile and web access",
+        "oneYear": "1 year of interactive service",
+        "archival": "Permanent archival mode access"
       },
-      "cta": "开始使用"
+      "cta": "申请免费试点"
     }
   },
   "checkout": {
@@ -57,32 +57,16 @@
     "security": {
       "ssl": "SSL加密",
       "secure": "安全支付",
-      "guarantee": "30天保证"
+      "guarantee": "试点名额"
     },
-    "completePurchase": "完成购买 - $209",
+    "completePurchase": "申请免费试点",
     "processing": "处理中...",
-    "terms": "完成购买即表示您同意我们的服务条款和隐私政策。您可以在30天内随时取消并获得全额退款。"
+    "terms": "免费家庭试点期间暂停线上收费，不会扣款。"
   },
   "reviews": {
-    "title": "家庭用户评价",
-    "rating": "来自1,200+个家庭",
-    "testimonials": {
-      "sarah": {
-        "name": "Sarah Johnson",
-        "role": "家族历史学家",
-        "quote": "Saga帮助我们在为时已晚之前记录了祖母的故事。AI提示唤起了我们从未知道的回忆。"
-      },
-      "michael": {
-        "name": "Michael Chen",
-        "role": "项目协调员",
-        "quote": "转录质量令人惊叹，家庭协作功能让每个人都能轻松贡献。"
-      },
-      "emma": {
-        "name": "Emma Rodriguez",
-        "role": "家庭成员",
-        "quote": "物有所值。我们现在拥有一个美丽的家族历史数字档案，将永远保存。"
-      }
-    }
+    "title": "试点反馈",
+    "rating": "首批 10 个家庭试点招募中",
+    "testimonials": {}
   },
   "faq": {
     "title": "常见问题",

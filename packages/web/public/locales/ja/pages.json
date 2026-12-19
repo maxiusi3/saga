@@ -2,125 +2,94 @@
   "home": {
     "navigation": {
       "brandName": "Saga",
-      "features": "機能",
-      "howItWorks": "使い方",
-      "testimonials": "お客様の声",
-      "pricing": "料金プラン",
-      "startFree": "無料で始める"
+      "whatYouGet": "What You Get",
+      "howItWorks": "How It Works",
+      "tryFirstStory": "Try 60s Story",
+      "signIn": "Sign In",
+      "applyPilot": "Apply for Pilot"
     },
     "hero": {
-      "tagline": "時が記憶となる",
-      "title": "物語が永遠に\n失われる前に",
-      "subtitle": "行動しない毎日が、また一つの記憶を薄れさせます。手遅れになる前に、家族の声を保存しましょう—一つずつ、物語を。",
-      "ctaPrimary": "物語を始める",
-      "ctaSecondary": "仕組みを見る"
+      "tagline": "FREE FAMILY PILOT · FIRST 10 FAMILIES",
+      "title": "Record Your Parent's\nFirst Story Today",
+      "subtitle": "Help your parent leave one voice story, and get the audio plus an edited transcript today. No purchase, no app download, and no complicated setup.",
+      "ctaPrimary": "Try a 60-Second Story",
+      "ctaSecondary": "Apply for Free Family Pilot",
+      "note": "Start solo in 10 minutes — invite siblings and family only after you love the first result."
     },
-    "fragiletruth": {
-      "tagline": "はかない真実",
-      "title": "あなたの両親の物語は\n消えつつあります",
-      "subtitle": "距離、忙しい生活、そして時間が、かけがえのない思い出を消し去っています。あなたの家族を定義する物語は、自ら保存されることはありません。",
-      "stat1Value": "73%",
-      "stat1Label": "の家族の物語が2世代以内に失われます",
-      "stat2Value": "89%",
-      "stat2Label": "もっと早く質問すべきだったと後悔しています",
-      "stat3Value": "永遠",
-      "stat3Label": "これらの記憶が失われる時間"
-    },
-    "features": {
-      "title": "記憶のために作られ、人生のためにデザインされた",
-      "subtitle": "すべての機能は一つの目的のために存在します：最も大切なものを簡単に保存すること。",
-      "feature1": {
-        "title": "AI ガイド付き会話",
-        "description": "質問が尽きることはありません。私たちのAIキュレーターが意味のある会話を促し、知らなかった物語を発見する手助けをします。幼少期の思い出から人生の教訓まで、すべてのセッションが深い何かを明らかにします。"
-      },
-      "feature2": {
-        "title": "自動文字起こしと整理",
-        "description": "すべての言葉を完璧に記録。私たちのAIがテーマ、人物、時代別に物語を文字起こしして整理—即座に検索可能、永遠にアクセス可能。"
-      },
-      "feature3": {
-        "title": "軍事グレードのセキュリティ",
-        "description": "銀行レベルの暗号化があなたの最も貴重な思い出を保護します。あなたの物語は永遠にプライベートです。"
-      },
-      "feature4": {
-        "title": "多世代での共有",
-        "description": "家系図のすべての枝をつなぎます。祖父母から孫まで、誰もが貢献できます。"
-      },
-      "feature5": {
-        "title": "生涯アーカイブ",
-        "description": "私たち全員を超えて生き続ける物語。ダウンロード、印刷、またはデバイス間でストリーミング、永遠に。"
-      },
-      "feature6": {
-        "title": "デジタル遺産ブック",
-        "description": "録音された会話を美しくデザインされたデジタルまたは印刷の記念品に変換します。"
-      }
+    "whatYouGet": {
+      "tagline": "CONCRETE FIRST RESULT",
+      "title": "One Short Voice Note.\nOne Real Keepsake.",
+      "subtitle": "Every pilot family starts with a single storyteller and one calm, focused conversation.",
+      "card1Title": "One Specific Prompt",
+      "card1Description": "Pick who you want to record—Mom, Dad, Grandma, or Grandpa—and get a gentle, concrete question that is easy to answer.",
+      "card2Title": "Audio + Edited Text Today",
+      "card2Description": "Record up to 60 seconds in the browser (or try a sample story). Get the transcript, title, summary, and 3 follow-up questions.",
+      "card3Title": "Private & Exportable",
+      "card3Description": "Your family stories stay private to invited members. Download text or audio anytime—no lock-in."
     },
     "howItWorks": {
-      "tagline": "シンプルな設計",
-      "title": "セットアップから物語まで\n数時間ではなく数分で",
+      "tagline": "SINGLE-PERSON START",
+      "title": "From First Question to Finished Story\nWithout Cold-Start Friction",
       "step1": {
-        "title": "購入して招待",
-        "description": "ファミリーパッケージを選択。テキストまたはメールで両親に簡単なリンクを送信。アプリのダウンロードも、パスワードの記憶も不要です。"
+        "title": "Try 60 seconds yourself",
+        "description": "Open the interactive preview, pick a family member, and record a short test memory—or run a labeled sample—without creating an account."
       },
       "step2": {
-        "title": "簡単に録音",
-        "description": "ワンタップで受け入れ。温かいAIの声が質問します。録音を押し、物語を共有し、必要に応じて写真を添付して送信。"
+        "title": "Join our free guided pilot",
+        "description": "Leave your email below. Within 48 hours we help you prepare one calm first interview for your parent and send you the finished audio and text."
       },
       "step3": {
-        "title": "聞いてつながる",
-        "description": "通知を受け取る。彼らの声を聞く。文字起こしを読む。コメントを残す。次の思い出を呼び起こすフォローアップの質問をする。"
-      },
-      "step4": {
-        "title": "物語は永遠に積み重なる",
-        "description": "数週間、数ヶ月をかけて、あなたの家族のアーカイブは成長します。兄弟姉妹が参加。テーマが浮かび上がる。一生の知恵がナビゲート可能、検索可能、そして永遠のものになります。"
+        "title": "Invite family after seeing results",
+        "description": "Once the first chapter feels right, invite siblings or children with one link so they can listen, comment, and ask the next question."
       }
     },
-    "testimonials": {
-      "title": "家族が発見したこと",
-      "subtitle": "最も貴重な思い出を保存している人々からの実際の物語。",
-      "testimonial1": {
-        "name": "Sarah Johnson",
-        "role": "3世代を保存",
-        "quote": "Sagaを使った2週間で、30年間よりも祖母について学びました。知らなかった物語が、今は永遠に保存されています。"
+    "pilotForm": {
+      "tagline": "LIMITED EARLY COHORT",
+      "title": "Apply for the Free Family Pilot",
+      "subtitle": "We are personally onboarding 10 families right now. No payment is required during the pilot—tell us who you would love to record and we will reach out within 48 hours.",
+      "emailLabel": "Your email",
+      "emailPlaceholder": "you@example.com",
+      "relationLabel": "Who would you like to record first? (optional)",
+      "relationPlaceholder": "Choose a family member",
+      "relations": {
+        "mom": "Mom",
+        "dad": "Dad",
+        "grandmother": "Grandmother",
+        "grandfather": "Grandfather",
+        "other": "Another family member"
       },
-      "testimonial2": {
-        "name": "Michael Chen",
-        "role": "家族史家",
-        "quote": "私の子供たちは曾祖父の声、笑い、知恵を知ることができます。それはプライスレスです。Sagaがそれを簡単にしてくれました。"
-      },
-      "testimonial3": {
-        "name": "Emily Rodriguez",
-        "role": "記憶の守り人",
-        "quote": "AIの質問は完璧でした—父が今まで話したことのないことについて心を開く手助けをしてくれました。純粋な魔法です。"
-      }
-    },
-    "finalCta": {
-      "tagline": "時間に勝たせないで",
-      "title": "今日から保存を始めましょう、\n明日では遅すぎる前に",
-      "subtitle": "あなたが遅らせるすべての会話は、永遠に失うリスクのある思い出です。今すぐあなたの家族のSagaを始めましょう。",
-      "emailPlaceholder": "メールアドレスを入力",
-      "ctaButton": "無料トライアルを始める",
-      "trial": "14日間無料トライアル • クレジットカード不要 • いつでもキャンセル可能"
+      "messageLabel": "Anything we should know? (optional)",
+      "messagePlaceholder": "e.g., preferred language, city/time zone, or a memory you want to ask about",
+      "submit": "Apply for Free Pilot",
+      "submitting": "Submitting...",
+      "successTitle": "Application received",
+      "successBody": "We will email you within 48 hours to help set up your parent's first interview.",
+      "alreadyRegisteredTitle": "You're already on the pilot list",
+      "alreadyRegisteredBody": "We already have this email saved and will follow up within 48 hours.",
+      "tryFirstStoryLink": "Try the 60-second story preview right now",
+      "errorInvalidEmail": "Please enter a valid email address.",
+      "errorGeneric": "We could not save your application right now. Please try again in a moment.",
+      "privacyNote": "We only use your email to coordinate the pilot interview. No spam, no payment card requested."
     },
     "footer": {
       "brandName": "Saga",
-      "tagline": "家族の物語を保存する、一度に一つの会話。すべての声が世代を超えて響くに値するからです。",
+      "tagline": "Help your parent leave their first story, and get the audio and edited text today.",
       "product": {
-        "title": "製品",
-        "features": "機能",
-        "pricing": "料金プラン",
-        "howItWorks": "使い方",
-        "security": "セキュリティ",
-        "api": "API"
+        "title": "Explore",
+        "whatYouGet": "What You Get",
+        "howItWorks": "How It Works",
+        "tryFirstStory": "Try 60s Story",
+        "applyPilot": "Apply for Pilot",
+        "signIn": "Sign In"
       },
-      "company": {
-        "title": "会社",
-        "aboutUs": "私たちについて",
-        "blog": "ブログ",
-        "careers": "採用情報",
-        "pressKit": "プレスキット",
-        "contact": "お問い合わせ"
+      "legal": {
+        "title": "Trust & Legal",
+        "privacyPledge": "Privacy Pledge",
+        "privacy": "Privacy Policy",
+        "terms": "Terms of Service",
+        "accessibility": "Accessibility"
       },
-      "copyright": "© 2025 Saga. すべての物語が重要です。すべての声が大切です。"
+      "copyright": "© 2026 Saga. Built with families in our early pilot."
     }
   }
 }

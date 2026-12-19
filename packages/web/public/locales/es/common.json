@@ -69,12 +69,12 @@
   },
   "wallet": {
     "title": "Saldo de Recursos",
-    "freeTrial": "Prueba Gratuita",
+    "freeTrial": "Piloto Familiar",
     "loading": "Cargando",
     "projects": "Proyectos",
     "facilitators": "Facilitadores",
     "storytellers": "Narradores",
-    "freeTrialNote": "💡 Prueba gratuita, no se requiere pago"
+    "freeTrialNote": "Acceso piloto guiado sin costo durante esta etapa"
   },
   "project": {
     "yourProject": "Tu proyecto",

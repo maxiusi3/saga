@@ -20,25 +20,25 @@
     }
   },
   "pricing": {
-    "title": "選擇您的套餐",
-    "subtitle": "創建精美家族傳記所需的一切。",
+    "title": "Choose Your Package",
+    "subtitle": "Live checkout is paused while we run our free 10-family pilot.",
     "package": {
-      "title": "家族傳奇套餐",
-      "subtitle": "完整的家族傳記解決方案，配備AI驅動的故事講述",
-      "price": "$209",
-      "period": "一次性",
+      "title": "Free Family Pilot",
+      "subtitle": "Guided first story for one narrator with audio and edited text",
+      "price": "Pilot",
+      "period": "no charge during pilot",
       "features": {
-        "unlimitedProjects": "創建無限項目",
-        "unlimitedMembers": "邀請無限家庭成員",
-        "aiPrompts": "AI驅動的故事提示",
-        "transcription": "專業轉錄",
-        "photoAudio": "照片和音頻集成",
-        "cloudStorage": "安全雲存儲",
-        "mobileWeb": "移動和網頁訪問",
-        "oneYear": "1年互動服務",
-        "archival": "永久存檔模式訪問"
+        "unlimitedProjects": "Create unlimited projects",
+        "unlimitedMembers": "Invite unlimited family members",
+        "aiPrompts": "AI-powered story prompts",
+        "transcription": "Professional transcription",
+        "photoAudio": "Photo and audio integration",
+        "cloudStorage": "Secure cloud storage",
+        "mobileWeb": "Mobile and web access",
+        "oneYear": "1 year of interactive service",
+        "archival": "Permanent archival mode access"
       },
-      "cta": "開始使用"
+      "cta": "Apply for Free Pilot"
     }
   },
   "checkout": {
@@ -57,32 +57,16 @@
     "security": {
       "ssl": "SSL加密",
       "secure": "安全支付",
-      "guarantee": "30天保證"
+      "guarantee": "Pilot Access"
     },
-    "completePurchase": "完成購買 - $209",
+    "completePurchase": "Apply for Free Pilot",
     "processing": "處理中...",
-    "terms": "完成購買即表示您同意我們的服務條款和隱私政策。您可以在30天內隨時取消並獲得全額退款。"
+    "terms": "Live payments are paused during the free family pilot. No card is charged."
   },
   "reviews": {
-    "title": "家庭用戶評價",
-    "rating": "來自1,200+個家庭",
-    "testimonials": {
-      "sarah": {
-        "name": "Sarah Johnson",
-        "role": "家族歷史學家",
-        "quote": "Saga幫助我們在為時已晚之前記錄了祖母的故事。AI提示喚起了我們從未知道的回憶。"
-      },
-      "michael": {
-        "name": "Michael Chen",
-        "role": "項目協調員",
-        "quote": "轉錄質量令人驚嘆，家庭協作功能讓每個人都能輕鬆貢獻。"
-      },
-      "emma": {
-        "name": "Emma Rodriguez",
-        "role": "家庭成員",
-        "quote": "物有所值。我們現在擁有一個美麗的家族歷史數字檔案，將永遠保存。"
-      }
-    }
+    "title": "Pilot Feedback",
+    "rating": "Early 10-family pilot in progress",
+    "testimonials": {}
   },
   "faq": {
     "title": "常見問題",

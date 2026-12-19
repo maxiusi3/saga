@@ -1,40 +1,27 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Button } from '@/components/ui/button'
+import { useTranslations, useLocale } from 'next-intl'
 import {
   BookOpen,
   Mic,
-  Sparkles,
+  FileText,
   Lock,
-  Users,
-  Archive,
-  Star,
   ArrowRight,
-  Mail,
-  Twitter,
-  Facebook,
-  Linkedin,
+  MessageSquareHeart,
 } from 'lucide-react'
-import { useTranslations, useLocale } from 'next-intl'
+import { Button } from '@/components/ui/button'
 import LocaleSwitcher from '@/components/i18n/LocaleSwitcher'
+import { PilotWaitlistForm } from '@/components/home/pilot-waitlist-form'
+import { trackFunnelEvent } from '@/lib/analytics'
 
 export default function HomePage() {
   const t = useTranslations('pages.home')
   const router = useRouter()
-  const [email, setEmail] = useState('')
   const locale = useLocale()
 
-  const withLocale = (path: string) => {
-    const normalized = path.startsWith('/') ? path : `/${path}`
-    const seg = normalized.split('/')[1]
-    if (seg === 'en' || seg === 'zh-CN' || seg === 'zh-TW') return normalized
-    return `/${locale}${normalized}`
-  }
-
-  // i18n helpers
   const renderWithBreaks = (text: string) => {
     const parts = text.split('\n')
     return parts.map((line, idx) => (
@@ -44,14 +31,6 @@ export default function HomePage() {
       </span>
     ))
   }
-
-  const getInitials = (name: string) => {
-    const words = name.trim().split(/\s+/)
-    if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase()
-    return name.slice(0, 2).toUpperCase()
-  }
-
-  const finalCtaTitleParts = t('finalCta.title').split('\n')
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search)
@@ -70,324 +49,175 @@ export default function HomePage() {
   return (
     <>
       {/* Navigation */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-md border-b border-gray-200/50">
-        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+      <nav className="fixed top-0 left-0 right-0 z-50 bg-white/85 backdrop-blur-md border-b border-stone-200/70">
+        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
+          <Link href={`/${locale}`} className="flex items-center gap-2">
             <BookOpen className="w-6 h-6 text-[#2D5A3D]" />
             <span className="text-xl font-bold text-[#2D5A3D]">{t('navigation.brandName')}</span>
-          </div>
-          <div className="hidden md:flex items-center gap-8 text-gray-700">
-            <a href="#features" className="hover:text-[#2D5A3D] transition-colors">
-              {t('navigation.features')}
+          </Link>
+          <div className="hidden md:flex items-center gap-8 text-sm font-medium text-stone-700">
+            <a href="#what-you-get" className="hover:text-[#2D5A3D] transition-colors">
+              {t('navigation.whatYouGet')}
             </a>
             <a href="#how-it-works" className="hover:text-[#2D5A3D] transition-colors">
               {t('navigation.howItWorks')}
             </a>
-            <a href="#testimonials" className="hover:text-[#2D5A3D] transition-colors">
-              {t('navigation.testimonials')}
-            </a>
-            <a href="#pricing" className="hover:text-[#2D5A3D] transition-colors">
-              {t('navigation.pricing')}
-            </a>
-          </div>
-          <div className="flex items-center gap-4">
-            <LocaleSwitcher />
-            <Link href={`/${locale}/auth/signin`}>
-              <Button className="bg-[#F59E0B] text-white hover:bg-[#D97706]">
-                {t('navigation.startFree')}
-              </Button>
+            <Link
+              href={`/${locale}/first-story`}
+              className="hover:text-[#2D5A3D] transition-colors"
+              onClick={() => trackFunnelEvent('cta_clicked', { location: 'nav', target: 'first_story', locale })}
+            >
+              {t('navigation.tryFirstStory')}
             </Link>
+          </div>
+          <div className="flex items-center gap-3">
+            <LocaleSwitcher />
+            <Link
+              href={`/${locale}/auth/signin`}
+              className="hidden sm:inline-block text-sm font-medium text-stone-700 hover:text-[#2D5A3D] transition-colors px-2"
+            >
+              {t('navigation.signIn')}
+            </Link>
+            <a
+              href="#pilot-apply"
+              onClick={() => trackFunnelEvent('cta_clicked', { location: 'nav', target: 'pilot_apply', locale })}
+            >
+              <Button className="bg-[#F59E0B] text-white hover:bg-[#D97706]">
+                {t('navigation.applyPilot')}
+              </Button>
+            </a>
           </div>
         </div>
       </nav>
 
       {/* Hero Section */}
-      <section className="relative min-h-screen flex items-center justify-center overflow-hidden pt-20">
+      <section className="relative min-h-[92vh] flex items-center justify-center overflow-hidden pt-20">
         <div
           className="absolute inset-0 bg-cover bg-center"
           style={{
-            backgroundImage:
-              "url('https://images.unsplash.com/photo-1511895426328-dc8714191300?q=80&w=2070')",
+            backgroundImage: "url('/cta-background.jpg')",
           }}
         >
-          <div className="absolute inset-0 bg-gradient-to-br from-[#2D5A3D]/95 via-[#3D6B4D]/90 to-[#2D5A3D]/95"></div>
+          <div className="absolute inset-0 bg-gradient-to-br from-[#2D5A3D]/95 via-[#3D6B4D]/92 to-[#234730]/96"></div>
         </div>
 
-        <div className="relative z-10 text-center px-6 max-w-5xl animate-fade-in-up">
-          <p className="text-xs md:text-sm uppercase tracking-[0.3em] text-[#F59E0B]/90 font-semibold mb-8">
+        <div className="relative z-10 text-center px-6 py-16 max-w-4xl">
+          <p className="text-xs md:text-sm uppercase tracking-[0.28em] text-[#F59E0B] font-semibold mb-6">
             {t('hero.tagline')}
           </p>
-          <h1 className="text-5xl md:text-7xl lg:text-8xl font-bold text-white mb-8 leading-[1.1] tracking-tight">
+          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-bold text-white mb-6 leading-[1.12] tracking-tight">
             {renderWithBreaks(t('hero.title'))}
           </h1>
-          <p className="text-lg md:text-xl text-white/90 mb-12 max-w-3xl mx-auto leading-relaxed">
+          <p className="text-lg md:text-xl text-white/90 mb-10 max-w-2xl mx-auto leading-relaxed">
             {t('hero.subtitle')}
           </p>
-          <div className="flex flex-col sm:flex-row gap-5 justify-center items-center">
-            <Link href={`/${locale}/auth/signin`}>
+          <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
+            <Link
+              href={`/${locale}/first-story`}
+              onClick={() => trackFunnelEvent('cta_clicked', { location: 'hero', target: 'first_story', locale })}
+            >
               <Button
                 size="lg"
-                className="bg-[#F59E0B] text-white hover:bg-[#D97706] text-lg px-10 py-6 rounded-xl shadow-2xl hover:shadow-[0_25px_70px_rgba(0,0,0,0.4)] transition-all duration-300 hover:-translate-y-1 font-semibold group"
+                className="bg-[#F59E0B] text-white hover:bg-[#D97706] text-lg px-9 py-6 rounded-xl shadow-2xl transition-all duration-300 hover:-translate-y-0.5 font-semibold group"
               >
+                <Mic className="mr-2 w-5 h-5" />
                 {t('hero.ctaPrimary')}
                 <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
               </Button>
             </Link>
-            <a href="#how-it-works">
+            <a
+              href="#pilot-apply"
+              onClick={() => trackFunnelEvent('cta_clicked', { location: 'hero', target: 'pilot_apply', locale })}
+            >
               <Button
                 variant="outline"
                 size="lg"
-                className="bg-white/10 text-white border-2 border-white/40 hover:bg-white/20 hover:border-white text-lg px-10 py-6 rounded-xl backdrop-blur-md transition-all duration-300"
+                className="bg-white/10 text-white border-2 border-white/40 hover:bg-white/20 hover:border-white text-lg px-9 py-6 rounded-xl backdrop-blur-md transition-all duration-300"
               >
                 {t('hero.ctaSecondary')}
               </Button>
             </a>
           </div>
+          <p className="mt-6 text-sm text-white/80">{t('hero.note')}</p>
         </div>
       </section>
 
-      {/* The Fragile Truth Section */}
-      <section className="py-32 px-6 bg-gradient-to-b from-white to-[#F5F1E8]/30">
+      {/* What You Get */}
+      <section id="what-you-get" className="py-24 px-6 bg-[#F8F5EE]">
         <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-16">
-            <p className="text-xs md:text-sm uppercase tracking-[0.3em] text-[#2D5A3D]/70 font-semibold mb-6">
-              {t('fragiletruth.tagline')}
+          <div className="text-center max-w-3xl mx-auto mb-16">
+            <p className="text-xs md:text-sm uppercase tracking-[0.28em] text-[#2D5A3D]/80 font-semibold mb-4">
+              {t('whatYouGet.tagline')}
             </p>
-            <h2 className="text-4xl md:text-6xl font-bold mb-6 tracking-tight text-[#2D5A3D]">
-              {renderWithBreaks(t('fragiletruth.title'))}
+            <h2 className="text-3xl md:text-5xl font-bold mb-5 tracking-tight text-[#2D5A3D]">
+              {renderWithBreaks(t('whatYouGet.title'))}
             </h2>
-            <p className="text-lg md:text-xl text-gray-600 leading-relaxed max-w-3xl mx-auto">
-              {t('fragiletruth.subtitle')}
+            <p className="text-lg text-stone-600 leading-relaxed">
+              {t('whatYouGet.subtitle')}
             </p>
           </div>
-          <div className="grid md:grid-cols-3 gap-8">
-            <div className="bg-white rounded-3xl p-12 text-center shadow-sm hover:shadow-md transition-all duration-300">
-              <div className="text-5xl md:text-6xl font-bold text-[#2D5A3D] mb-4">
-                {t('fragiletruth.stat1Value')}
+          <div className="grid md:grid-cols-3 gap-7">
+            <div className="bg-white rounded-2xl p-8 border-t-4 border-t-[#2D5A3D] shadow-sm">
+              <div className="w-12 h-12 bg-[#F5F1E8] rounded-xl flex items-center justify-center mb-5">
+                <MessageSquareHeart className="w-6 h-6 text-[#2D5A3D]" />
               </div>
-              <p className="text-base text-gray-600 leading-relaxed">
-                {t('fragiletruth.stat1Label')}
+              <h3 className="text-xl font-bold mb-3 text-[#2D5A3D]">
+                {t('whatYouGet.card1Title')}
+              </h3>
+              <p className="text-stone-600 leading-relaxed">
+                {t('whatYouGet.card1Description')}
               </p>
             </div>
-            <div className="bg-white rounded-3xl p-12 text-center shadow-sm hover:shadow-md transition-all duration-300">
-              <div className="text-5xl md:text-6xl font-bold text-[#2D5A3D] mb-4">
-                {t('fragiletruth.stat2Value')}
+            <div className="bg-white rounded-2xl p-8 border-t-4 border-t-[#F59E0B] shadow-sm">
+              <div className="w-12 h-12 bg-[#F5F1E8] rounded-xl flex items-center justify-center mb-5">
+                <FileText className="w-6 h-6 text-[#2D5A3D]" />
               </div>
-              <p className="text-base text-gray-600 leading-relaxed">
-                {t('fragiletruth.stat2Label')}
+              <h3 className="text-xl font-bold mb-3 text-[#2D5A3D]">
+                {t('whatYouGet.card2Title')}
+              </h3>
+              <p className="text-stone-600 leading-relaxed">
+                {t('whatYouGet.card2Description')}
               </p>
             </div>
-            <div className="bg-white rounded-3xl p-12 text-center shadow-sm hover:shadow-md transition-all duration-300">
-              <div className="text-5xl md:text-6xl font-bold text-[#2D5A3D] mb-4">
-                {t('fragiletruth.stat3Value')}
+            <div className="bg-white rounded-2xl p-8 border-t-4 border-t-[#2D5A3D] shadow-sm">
+              <div className="w-12 h-12 bg-[#F5F1E8] rounded-xl flex items-center justify-center mb-5">
+                <Lock className="w-6 h-6 text-[#2D5A3D]" />
               </div>
-              <p className="text-base text-gray-600 leading-relaxed">
-                {t('fragiletruth.stat3Label')}
+              <h3 className="text-xl font-bold mb-3 text-[#2D5A3D]">
+                {t('whatYouGet.card3Title')}
+              </h3>
+              <p className="text-stone-600 leading-relaxed">
+                {t('whatYouGet.card3Description')}
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Features Section */}
-      <section id="features" className="py-32 px-6 bg-gradient-to-b from-[#F5F1E8]/30 to-white">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center max-w-3xl mx-auto mb-20">
-            <h2 className="text-4xl md:text-6xl font-bold mb-6 tracking-tight text-[#2D5A3D]">
-              {t('features.title')}
-            </h2>
-            <p className="text-lg md:text-xl text-gray-600 leading-relaxed">
-              {t('features.subtitle')}
-            </p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div className="bg-white rounded-2xl p-8 border-t-4 border-t-[#2D5A3D] transition-all duration-300 hover:-translate-y-1 hover:shadow-lg md:col-span-2">
-              <div className="w-14 h-14 bg-[#F5F1E8] rounded-xl flex items-center justify-center mb-6">
-                <Mic className="w-7 h-7 text-[#2D5A3D]" />
-              </div>
-              <h3 className="text-xl md:text-2xl font-bold mb-3 tracking-tight text-[#2D5A3D]">
-                {t('features.feature1.title')}
-              </h3>
-              <p className="text-base text-gray-600 leading-relaxed">
-                {t('features.feature1.description')}
-              </p>
-            </div>
-            <div className="bg-white rounded-2xl p-8 border-t-4 border-t-[#F59E0B] transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
-              <div className="w-14 h-14 bg-[#F5F1E8] rounded-xl flex items-center justify-center mb-6">
-                <Sparkles className="w-7 h-7 text-[#2D5A3D]" />
-              </div>
-              <h3 className="text-xl md:text-2xl font-bold mb-3 tracking-tight text-[#2D5A3D]">
-                {t('features.feature2.title')}
-              </h3>
-              <p className="text-base text-gray-600 leading-relaxed">
-                {t('features.feature2.description')}
-              </p>
-            </div>
-            <div className="bg-white rounded-2xl p-8 border-t-4 border-t-[#2D5A3D] transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
-              <div className="w-14 h-14 bg-[#F5F1E8] rounded-xl flex items-center justify-center mb-6">
-                <Lock className="w-7 h-7 text-[#2D5A3D]" />
-              </div>
-              <h3 className="text-xl md:text-2xl font-bold mb-3 tracking-tight text-[#2D5A3D]">
-                {t('features.feature3.title')}
-              </h3>
-              <p className="text-base text-gray-600 leading-relaxed">
-                {t('features.feature3.description')}
-              </p>
-            </div>
-            <div className="bg-white rounded-2xl p-8 border-t-4 border-t-[#F59E0B] transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
-              <div className="w-14 h-14 bg-[#F5F1E8] rounded-xl flex items-center justify-center mb-6">
-                <Users className="w-7 h-7 text-[#2D5A3D]" />
-              </div>
-              <h3 className="text-xl md:text-2xl font-bold mb-3 tracking-tight text-[#2D5A3D]">
-                {t('features.feature4.title')}
-              </h3>
-              <p className="text-base text-gray-600 leading-relaxed">
-                {t('features.feature4.description')}
-              </p>
-            </div>
-            <div className="bg-white rounded-2xl p-8 border-t-4 border-t-[#2D5A3D] transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
-              <div className="w-14 h-14 bg-[#F5F1E8] rounded-xl flex items-center justify-center mb-6">
-                <Archive className="w-7 h-7 text-[#2D5A3D]" />
-              </div>
-              <h3 className="text-xl md:text-2xl font-bold mb-3 tracking-tight text-[#2D5A3D]">
-                {t('features.feature5.title')}
-              </h3>
-              <p className="text-base text-gray-600 leading-relaxed">
-                {t('features.feature5.description')}
-              </p>
-            </div>
-            <div className="bg-white rounded-2xl p-8 border-t-4 border-t-[#F59E0B] transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
-              <div className="w-14 h-14 bg-[#F5F1E8] rounded-xl flex items-center justify-center mb-6">
-                <BookOpen className="w-7 h-7 text-[#2D5A3D]" />
-              </div>
-              <h3 className="text-xl md:text-2xl font-bold mb-3 tracking-tight text-[#2D5A3D]">
-                {t('features.feature6.title')}
-              </h3>
-              <p className="text-base text-gray-600 leading-relaxed">
-                {t('features.feature6.description')}
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* How It Works Section */}
-      <section id="how-it-works" className="py-32 px-6 bg-gradient-to-br from-[#2D5A3D] to-[#3D6B4D] text-white">
+      {/* How It Works */}
+      <section id="how-it-works" className="py-24 px-6 bg-white">
         <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-20">
-            <p className="text-xs md:text-sm uppercase tracking-[0.3em] text-white/70 font-semibold mb-6">
+          <div className="text-center mb-16">
+            <p className="text-xs md:text-sm uppercase tracking-[0.28em] text-[#2D5A3D]/80 font-semibold mb-4">
               {t('howItWorks.tagline')}
             </p>
-            <h2 className="text-4xl md:text-6xl font-bold mb-6 tracking-tight leading-tight">
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight leading-tight text-[#2D5A3D]">
               {renderWithBreaks(t('howItWorks.title'))}
             </h2>
           </div>
-          <div className="space-y-12">
-            <div className="grid md:grid-cols-[100px_1fr] gap-6 items-start">
-              <div className="w-20 h-20 rounded-full bg-white/10 backdrop-blur-md border-2 border-white/30 flex items-center justify-center text-2xl font-bold">
-                1
-              </div>
-              <div>
-                <h3 className="text-2xl md:text-3xl font-bold mb-3">
-                  {t('howItWorks.step1.title')}
-                </h3>
-                <p className="text-lg text-white/85 leading-relaxed">
-                  {t('howItWorks.step1.description')}
-                </p>
-              </div>
-            </div>
-            <div className="grid md:grid-cols-[100px_1fr] gap-6 items-start">
-              <div className="w-20 h-20 rounded-full bg-white/10 backdrop-blur-md border-2 border-white/30 flex items-center justify-center text-2xl font-bold">
-                2
-              </div>
-              <div>
-                <h3 className="text-2xl md:text-3xl font-bold mb-3">
-                  {t('howItWorks.step2.title')}
-                </h3>
-                <p className="text-lg text-white/85 leading-relaxed">
-                  {t('howItWorks.step2.description')}
-                </p>
-              </div>
-            </div>
-            <div className="grid md:grid-cols-[100px_1fr] gap-6 items-start">
-              <div className="w-20 h-20 rounded-full bg-white/10 backdrop-blur-md border-2 border-white/30 flex items-center justify-center text-2xl font-bold">
-                3
-              </div>
-              <div>
-                <h3 className="text-2xl md:text-3xl font-bold mb-3">
-                  {t('howItWorks.step3.title')}
-                </h3>
-                <p className="text-lg text-white/85 leading-relaxed">
-                  {t('howItWorks.step3.description')}
-                </p>
-              </div>
-            </div>
-            <div className="grid md:grid-cols-[100px_1fr] gap-6 items-start">
-              <div className="w-20 h-20 rounded-full bg-white/10 backdrop-blur-md border-2 border-white/30 flex items-center justify-center text-2xl font-bold">
-                4
-              </div>
-              <div>
-                <h3 className="text-2xl md:text-3xl font-bold mb-3">
-                  {t('howItWorks.step4.title')}
-                </h3>
-                <p className="text-lg text-white/85 leading-relaxed">
-                  {t('howItWorks.step4.description')}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Testimonials Section */}
-      <section id="testimonials" className="py-32 px-6 bg-gradient-to-b from-white to-[#F5F1E8]/30">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center max-w-3xl mx-auto mb-20">
-            <h2 className="text-4xl md:text-6xl font-bold mb-6 tracking-tight text-[#2D5A3D]">
-              {t('testimonials.title')}
-            </h2>
-            <p className="text-lg md:text-xl text-gray-600 leading-relaxed">
-              {t('testimonials.subtitle')}
-            </p>
-          </div>
-          <div className="grid md:grid-cols-3 gap-8">
-            {[
-              {
-                name: t('testimonials.testimonial1.name'),
-                role: t('testimonials.testimonial1.role'),
-                quote: t('testimonials.testimonial1.quote'),
-              },
-              {
-                name: t('testimonials.testimonial2.name'),
-                role: t('testimonials.testimonial2.role'),
-                quote: t('testimonials.testimonial2.quote'),
-              },
-              {
-                name: t('testimonials.testimonial3.name'),
-                role: t('testimonials.testimonial3.role'),
-                quote: t('testimonials.testimonial3.quote'),
-              },
-            ].map((testimonial, index) => (
-              <div
-                key={index}
-                className="bg-white rounded-2xl p-8 border-l-4 border-[#F59E0B] shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-1"
-              >
-                <div className="flex gap-1 mb-4">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-5 h-5 fill-[#F59E0B] text-[#F59E0B]" />
-                  ))}
+          <div className="space-y-10">
+            {[1, 2, 3].map((step) => (
+              <div key={step} className="grid md:grid-cols-[72px_1fr] gap-5 items-start">
+                <div className="w-14 h-14 rounded-full bg-[#2D5A3D] text-white flex items-center justify-center text-xl font-bold shrink-0">
+                  {step}
                 </div>
-                <p className="text-base leading-relaxed mb-6 text-gray-900">
-                  "{testimonial.quote}"
-                </p>
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#3D6B4D] to-[#2D5A3D] flex items-center justify-center text-white font-semibold text-sm">
-                    {getInitials(testimonial.name)}
-                  </div>
-                  <div>
-                    <div className="font-semibold text-gray-900">{testimonial.name}</div>
-                    <div className="text-sm text-gray-600">{testimonial.role}</div>
-                  </div>
+                <div>
+                  <h3 className="text-xl md:text-2xl font-bold mb-2 text-stone-900">
+                    {t(`howItWorks.step${step}.title`)}
+                  </h3>
+                  <p className="text-base md:text-lg text-stone-600 leading-relaxed">
+                    {t(`howItWorks.step${step}.description`)}
+                  </p>
                 </div>
               </div>
             ))}
@@ -395,102 +225,45 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Final CTA Section */}
-      <section className="relative py-32 px-6 text-white overflow-hidden">
-        <div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{
-            backgroundImage: "url('/cta-background.jpg')",
-          }}
-        >
-          <div className="absolute inset-0 bg-gradient-to-br from-[#2D5A3D]/95 via-[#3D6B4D]/90 to-[#2D5A3D]/95"></div>
-        </div>
-        <div className="max-w-4xl mx-auto text-center relative z-10">
-          <p className="text-xs md:text-sm uppercase tracking-[0.3em] text-white/70 font-semibold mb-8">
-            {t('finalCta.tagline')}
+      {/* Pilot Waitlist Application */}
+      <section id="pilot-apply" className="py-24 px-6 bg-gradient-to-br from-[#2D5A3D] via-[#356345] to-[#234730] text-white">
+        <div className="max-w-2xl mx-auto text-center">
+          <p className="text-xs md:text-sm uppercase tracking-[0.28em] text-[#F59E0B] font-semibold mb-4">
+            {t('pilotForm.tagline')}
           </p>
-          <h2 className="text-4xl md:text-6xl font-bold mb-6 leading-tight tracking-tight">
-            {finalCtaTitleParts[0]}
-            <br />
-            <span className="border-b-4 border-white/40 pb-2">
-              {finalCtaTitleParts[1] ?? ''}
-            </span>
+          <h2 className="text-3xl md:text-5xl font-bold mb-5 leading-tight tracking-tight">
+            {t('pilotForm.title')}
           </h2>
-          <p className="text-lg md:text-xl mb-12 leading-relaxed text-white/90 max-w-2xl mx-auto">
-            {t('finalCta.subtitle')}
+          <p className="text-base md:text-lg mb-10 leading-relaxed text-white/90">
+            {t('pilotForm.subtitle')}
           </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center items-center max-w-xl mx-auto">
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full bg-white/10 border-2 border-white/30 text-white placeholder:text-white/60 h-14 px-6 rounded-xl backdrop-blur-md focus:bg-white/20 focus:border-white focus:outline-none focus:ring-2 focus:ring-white/50"
-              placeholder={t('finalCta.emailPlaceholder')}
-            />
-            <Link href={`/${locale}/auth/signin`}>
-              <Button className="w-full sm:w-auto bg-[#F59E0B] text-white hover:bg-[#D97706] text-base px-10 py-6 rounded-xl shadow-2xl hover:shadow-[0_25px_70px_rgba(0,0,0,0.4)] transition-all duration-300 font-semibold whitespace-nowrap">
-                {t('finalCta.ctaButton')}
-              </Button>
-            </Link>
-          </div>
-          <p className="mt-6 text-sm text-white/70">{t('finalCta.trial')}</p>
+          <PilotWaitlistForm source="home_pilot" />
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="bg-[#2D5A3D] text-white py-16 px-6">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid md:grid-cols-[2fr_1fr_1fr] gap-12 mb-12">
+      <footer className="bg-[#1F3F2B] text-white py-14 px-6">
+        <div className="max-w-6xl mx-auto">
+          <div className="grid md:grid-cols-[2fr_1fr_1fr] gap-10 mb-10">
             <div>
               <div className="flex items-center gap-2 mb-4">
                 <div className="w-8 h-8 bg-white/10 rounded-lg flex items-center justify-center">
                   <BookOpen className="w-5 h-5 text-white" />
                 </div>
-                <div className="text-2xl font-bold">{t('footer.brandName')}</div>
+                <div className="text-xl font-bold">{t('footer.brandName')}</div>
               </div>
-              <p className="text-white/70 leading-relaxed max-w-md mb-6">
+              <p className="text-white/75 leading-relaxed max-w-md text-sm">
                 {t('footer.tagline')}
               </p>
-              <div className="flex gap-3">
-                <a
-                  href="#"
-                  className="w-10 h-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center transition-colors"
-                >
-                  <Twitter className="w-4 h-4" />
-                </a>
-                <a
-                  href="#"
-                  className="w-10 h-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center transition-colors"
-                >
-                  <Facebook className="w-4 h-4" />
-                </a>
-                <a
-                  href="#"
-                  className="w-10 h-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center transition-colors"
-                >
-                  <Linkedin className="w-4 h-4" />
-                </a>
-                <a
-                  href="#"
-                  className="w-10 h-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center transition-colors"
-                >
-                  <Mail className="w-4 h-4" />
-                </a>
-              </div>
             </div>
             <div>
-              <h4 className="font-semibold mb-4 uppercase tracking-wider text-white/60 text-sm">
+              <h4 className="font-semibold mb-4 uppercase tracking-wider text-white/60 text-xs">
                 {t('footer.product.title')}
               </h4>
-              <ul className="space-y-3 text-white/80">
+              <ul className="space-y-2.5 text-sm text-white/85">
                 <li>
-                  <a href="#features" className="hover:text-white transition-colors">
-                    {t('footer.product.features')}
-                  </a>
-                </li>
-                <li>
-                  <a href="#pricing" className="hover:text-white transition-colors">
-                    {t('footer.product.pricing')}
+                  <a href="#what-you-get" className="hover:text-white transition-colors">
+                    {t('footer.product.whatYouGet')}
                   </a>
                 </li>
                 <li>
@@ -499,51 +272,51 @@ export default function HomePage() {
                   </a>
                 </li>
                 <li>
-                  <a href="#security" className="hover:text-white transition-colors">
-                    {t('footer.product.security')}
+                  <Link href={`/${locale}/first-story`} className="hover:text-white transition-colors">
+                    {t('footer.product.tryFirstStory')}
+                  </Link>
+                </li>
+                <li>
+                  <a href="#pilot-apply" className="hover:text-white transition-colors">
+                    {t('footer.product.applyPilot')}
                   </a>
                 </li>
                 <li>
-                  <a href="#api" className="hover:text-white transition-colors">
-                    {t('footer.product.api')}
-                  </a>
+                  <Link href={`/${locale}/auth/signin`} className="hover:text-white transition-colors">
+                    {t('footer.product.signIn')}
+                  </Link>
                 </li>
               </ul>
             </div>
             <div>
-              <h4 className="font-semibold mb-4 uppercase tracking-wider text-white/60 text-sm">
-                {t('footer.company.title')}
+              <h4 className="font-semibold mb-4 uppercase tracking-wider text-white/60 text-xs">
+                {t('footer.legal.title')}
               </h4>
-              <ul className="space-y-3 text-white/80">
+              <ul className="space-y-2.5 text-sm text-white/85">
                 <li>
-                  <a href="#about" className="hover:text-white transition-colors">
-                    {t('footer.company.aboutUs')}
-                  </a>
+                  <Link href={`/${locale}/privacy-pledge`} className="hover:text-white transition-colors">
+                    {t('footer.legal.privacyPledge')}
+                  </Link>
                 </li>
                 <li>
-                  <a href="#blog" className="hover:text-white transition-colors">
-                    {t('footer.company.blog')}
-                  </a>
+                  <Link href={`/${locale}/privacy`} className="hover:text-white transition-colors">
+                    {t('footer.legal.privacy')}
+                  </Link>
                 </li>
                 <li>
-                  <a href="#careers" className="hover:text-white transition-colors">
-                    {t('footer.company.careers')}
-                  </a>
+                  <Link href={`/${locale}/terms`} className="hover:text-white transition-colors">
+                    {t('footer.legal.terms')}
+                  </Link>
                 </li>
                 <li>
-                  <a href="#press" className="hover:text-white transition-colors">
-                    {t('footer.company.pressKit')}
-                  </a>
-                </li>
-                <li>
-                  <a href="#contact" className="hover:text-white transition-colors">
-                    {t('footer.company.contact')}
-                  </a>
+                  <Link href={`/${locale}/accessibility`} className="hover:text-white transition-colors">
+                    {t('footer.legal.accessibility')}
+                  </Link>
                 </li>
               </ul>
             </div>
           </div>
-          <div className="border-t border-white/20 pt-8 text-center text-white/60 text-sm">
+          <div className="border-t border-white/15 pt-6 text-center text-white/65 text-sm">
             {t('footer.copyright')}
           </div>
         </div>

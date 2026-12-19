@@ -69,12 +69,12 @@
   },
   "wallet": {
     "title": "资源余额",
-    "freeTrial": "免费试用",
+    "freeTrial": "家庭试点",
     "loading": "加载中",
     "projects": "项目",
     "facilitators": "主持人",
     "storytellers": "讲述者",
-    "freeTrialNote": "💡 免费试用，无需付费"
+    "freeTrialNote": "免费试点名额，试点期间不收取费用"
   },
   "project": {
     "yourProject": "你的项目",

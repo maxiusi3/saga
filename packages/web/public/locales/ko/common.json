@@ -69,12 +69,12 @@
   },
   "wallet": {
     "title": "리소스 잔액",
-    "freeTrial": "무료 체험",
+    "freeTrial": "패밀리 파일럿",
     "loading": "로딩 중",
     "projects": "프로젝트",
     "facilitators": "진행자",
     "storytellers": "스토리텔러",
-    "freeTrialNote": "💡 무료 체험, 결제 불필요"
+    "freeTrialNote": "파일럿 기간 동안 무료로 진행됩니다"
   },
   "project": {
     "yourProject": "내 프로젝트",

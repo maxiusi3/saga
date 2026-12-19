@@ -69,12 +69,12 @@
   },
   "wallet": {
     "title": "Solde des Ressources",
-    "freeTrial": "Essai Gratuit",
+    "freeTrial": "Pilote Familial",
     "loading": "Chargement",
     "projects": "Projets",
     "facilitators": "Facilitateurs",
     "storytellers": "Conteurs",
-    "freeTrialNote": "💡 Essai gratuit, aucun paiement requis"
+    "freeTrialNote": "Accès pilote accompagné sans frais pendant cette phase"
   },
   "project": {
     "yourProject": "Votre projet",

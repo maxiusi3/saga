@@ -20,25 +20,25 @@
     }
   },
   "pricing": {
-    "title": "Elige Tu Paquete",
-    "subtitle": "Todo lo que necesitas para crear hermosas biografías familiares.",
+    "title": "Choose Your Package",
+    "subtitle": "Live checkout is paused while we run our free 10-family pilot.",
     "package": {
-      "title": "Paquete Saga Familiar",
-      "subtitle": "Solución completa de biografía familiar con narración impulsada por IA",
-      "price": "$209",
-      "period": "pago único",
+      "title": "Free Family Pilot",
+      "subtitle": "Guided first story for one narrator with audio and edited text",
+      "price": "Pilot",
+      "period": "no charge during pilot",
       "features": {
-        "unlimitedProjects": "Crea proyectos ilimitados",
-        "unlimitedMembers": "Invita a miembros familiares ilimitados",
-        "aiPrompts": "Indicaciones de historias con IA",
-        "transcription": "Transcripción profesional",
-        "photoAudio": "Integración de fotos y audio",
-        "cloudStorage": "Almacenamiento seguro en la nube",
-        "mobileWeb": "Acceso móvil y web",
-        "oneYear": "1 año de servicio interactivo",
-        "archival": "Acceso permanente al modo de archivo"
+        "unlimitedProjects": "Create unlimited projects",
+        "unlimitedMembers": "Invite unlimited family members",
+        "aiPrompts": "AI-powered story prompts",
+        "transcription": "Professional transcription",
+        "photoAudio": "Photo and audio integration",
+        "cloudStorage": "Secure cloud storage",
+        "mobileWeb": "Mobile and web access",
+        "oneYear": "1 year of interactive service",
+        "archival": "Permanent archival mode access"
       },
-      "cta": "Comenzar"
+      "cta": "Apply for Free Pilot"
     }
   },
   "checkout": {
@@ -57,32 +57,16 @@
     "security": {
       "ssl": "Encriptado SSL",
       "secure": "Pago Seguro",
-      "guarantee": "Garantía de 30 Días"
+      "guarantee": "Pilot Access"
     },
-    "completePurchase": "Completar Compra - $209",
+    "completePurchase": "Apply for Free Pilot",
     "processing": "Procesando...",
-    "terms": "Al completar tu compra, aceptas nuestros Términos de Servicio y Política de Privacidad. Puedes cancelar en cualquier momento dentro de los 30 días para obtener un reembolso completo."
+    "terms": "Live payments are paused during the free family pilot. No card is charged."
   },
   "reviews": {
-    "title": "Lo Que Dicen las Familias",
-    "rating": "de más de 1,200 familias",
-    "testimonials": {
-      "sarah": {
-        "name": "Sarah Johnson",
-        "role": "Historiadora Familiar",
-        "quote": "Saga nos ayudó a capturar las historias de mi abuela antes de que fuera demasiado tarde. Las indicaciones de IA sacaron recuerdos que nunca supimos que existían."
-      },
-      "michael": {
-        "name": "Michael Chen",
-        "role": "Facilitador de Proyecto",
-        "quote": "La calidad de la transcripción es increíble, y las funciones de colaboración familiar facilitaron que todos contribuyeran."
-      },
-      "emma": {
-        "name": "Emma Rodriguez",
-        "role": "Miembro de la Familia",
-        "quote": "Vale cada centavo. Ahora tenemos un hermoso archivo digital de nuestra historia familiar que durará para siempre."
-      }
-    }
+    "title": "Pilot Feedback",
+    "rating": "Early 10-family pilot in progress",
+    "testimonials": {}
   },
   "faq": {
     "title": "Preguntas Frecuentes",

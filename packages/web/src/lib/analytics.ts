@@ -1,30 +1,55 @@
-export const analytics = {
-  track: (event: string, properties?: Record<string, any>) => {
-    // Vercel Analytics
-    if (typeof window !== 'undefined' && (window as any).va) {
-      (window as any).va('track', event, properties)
+import { track } from '@vercel/analytics'
+
+export type FunnelEventName =
+  | 'cta_clicked'
+  | 'waitlist_submitted'
+  | 'first_story_started'
+  | 'first_story_recording_started'
+  | 'first_story_sample_used'
+  | 'first_story_generated'
+  | 'signin_started'
+  | 'project_created'
+  | 'invitation_sent'
+  | 'recording_started'
+  | 'story_saved'
+  | 'second_story_started'
+
+export type AnalyticsPrimitive = string | number | boolean
+
+const FORBIDDEN_KEY_PATTERN = /email|transcript|content|token|password|secret|message/i
+const MAX_STRING_LENGTH = 80
+
+export function sanitizeAnalyticsProps(
+  props?: Record<string, unknown>,
+): Record<string, AnalyticsPrimitive> {
+  if (!props) return {}
+  const clean: Record<string, AnalyticsPrimitive> = {}
+  for (const [key, value] of Object.entries(props)) {
+    if (FORBIDDEN_KEY_PATTERN.test(key)) continue
+    if (typeof value === 'string') {
+      clean[key] = value.slice(0, MAX_STRING_LENGTH)
+    } else if (typeof value === 'number' && Number.isFinite(value)) {
+      clean[key] = value
+    } else if (typeof value === 'boolean') {
+      clean[key] = value
     }
-    
-    // 开发环境日志
-    if (process.env.NODE_ENV === 'development') {
-      console.log('Analytics Event:', event, properties)
+  }
+  return clean
+}
+
+export function trackFunnelEvent(
+  name: FunnelEventName,
+  props?: Record<string, unknown>,
+): void {
+  if (typeof window === 'undefined') return
+  try {
+    const cleanProps = sanitizeAnalyticsProps(props)
+    if (Object.keys(cleanProps).length > 0) {
+      track(name, cleanProps)
+    } else {
+      track(name)
     }
-  },
-  
-  // 业务关键事件
-  userRegistered: (userId: string) => {
-    analytics.track('User Registered', { userId })
-  },
-  
-  projectCreated: (projectId: string, userId: string) => {
-    analytics.track('Project Created', { projectId, userId })
-  },
-  
-  storyRecorded: (storyId: string, duration: number) => {
-    analytics.track('Story Recorded', { storyId, duration })
-  },
-  
-  paymentCompleted: (amount: number, currency: string) => {
-    analytics.track('Payment Completed', { amount, currency })
+  } catch {
+    // Analytics must never interrupt user flows when blocked by browser extensions.
   }
 }

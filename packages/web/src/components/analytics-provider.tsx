@@ -1,7 +1,13 @@
 'use client'
 
+import { Analytics } from '@vercel/analytics/react'
+import { SpeedInsights } from '@vercel/speed-insights/next'
+
 export function AnalyticsProvider() {
-  // This would integrate with analytics services like Google Analytics, Vercel Analytics, etc.
-  // For now, just return null
-  return null
+  return (
+    <>
+      <Analytics />
+      <SpeedInsights />
+    </>
+  )
 }

@@ -20,25 +20,25 @@
     }
   },
   "pricing": {
-    "title": "패키지 선택",
-    "subtitle": "아름다운 가족 전기를 만드는 데 필요한 모든 것.",
+    "title": "Choose Your Package",
+    "subtitle": "Live checkout is paused while we run our free 10-family pilot.",
     "package": {
-      "title": "패밀리 사가 패키지",
-      "subtitle": "AI 기반 스토리텔링을 갖춘 완전한 가족 전기 솔루션",
-      "price": "$209",
-      "period": "일회성",
+      "title": "Free Family Pilot",
+      "subtitle": "Guided first story for one narrator with audio and edited text",
+      "price": "Pilot",
+      "period": "no charge during pilot",
       "features": {
-        "unlimitedProjects": "무제한 프로젝트 생성",
-        "unlimitedMembers": "무제한 가족 구성원 초대",
-        "aiPrompts": "AI 기반 스토리 프롬프트",
-        "transcription": "전문 전사",
-        "photoAudio": "사진 및 오디오 통합",
-        "cloudStorage": "안전한 클라우드 스토리지",
-        "mobileWeb": "모바일 및 웹 액세스",
-        "oneYear": "1년 인터랙티브 서비스",
-        "archival": "영구 아카이브 모드 액세스"
+        "unlimitedProjects": "Create unlimited projects",
+        "unlimitedMembers": "Invite unlimited family members",
+        "aiPrompts": "AI-powered story prompts",
+        "transcription": "Professional transcription",
+        "photoAudio": "Photo and audio integration",
+        "cloudStorage": "Secure cloud storage",
+        "mobileWeb": "Mobile and web access",
+        "oneYear": "1 year of interactive service",
+        "archival": "Permanent archival mode access"
       },
-      "cta": "시작하기"
+      "cta": "Apply for Free Pilot"
     }
   },
   "checkout": {
@@ -57,32 +57,16 @@
     "security": {
       "ssl": "SSL 암호화",
       "secure": "안전한 결제",
-      "guarantee": "30일 보증"
+      "guarantee": "Pilot Access"
     },
-    "completePurchase": "구매 완료 - $209",
+    "completePurchase": "Apply for Free Pilot",
     "processing": "처리 중...",
-    "terms": "구매를 완료하면 서비스 약관 및 개인정보 보호정책에 동의하는 것입니다. 30일 이내에 언제든지 취소하고 전액 환불받을 수 있습니다."
+    "terms": "Live payments are paused during the free family pilot. No card is charged."
   },
   "reviews": {
-    "title": "가족들의 평가",
-    "rating": "1,200개 이상의 가족으로부터",
-    "testimonials": {
-      "sarah": {
-        "name": "Sarah Johnson",
-        "role": "가족 역사가",
-        "quote": "Saga는 너무 늦기 전에 할머니의 이야기를 기록하는 데 도움을 주었습니다. AI 프롬프트는 우리가 존재하는지 몰랐던 추억을 끌어냈습니다."
-      },
-      "michael": {
-        "name": "Michael Chen",
-        "role": "프로젝트 진행자",
-        "quote": "전사 품질이 놀랍고 가족 협업 기능 덕분에 모두가 쉽게 기여할 수 있었습니다."
-      },
-      "emma": {
-        "name": "Emma Rodriguez",
-        "role": "가족 구성원",
-        "quote": "모든 돈의 가치가 있습니다. 이제 우리는 영원히 지속될 가족 역사의 아름다운 디지털 아카이브를 가지고 있습니다."
-      }
-    }
+    "title": "Pilot Feedback",
+    "rating": "Early 10-family pilot in progress",
+    "testimonials": {}
   },
   "faq": {
     "title": "자주 묻는 질문",

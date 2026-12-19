@@ -69,12 +69,12 @@
   },
   "wallet": {
     "title": "Resource Balance",
-    "freeTrial": "Free Trial",
+    "freeTrial": "Family Pilot",
     "loading": "Loading",
     "projects": "Projects",
     "facilitators": "Facilitators",
     "storytellers": "Storytellers",
-    "freeTrialNote": "💡 Free trial, no payment required"
+    "freeTrialNote": "Guided pilot access — no payment during pilot"
   },
   "project": {
     "yourProject": "Your project",

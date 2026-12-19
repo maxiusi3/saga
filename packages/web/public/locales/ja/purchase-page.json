@@ -20,25 +20,25 @@
     }
   },
   "pricing": {
-    "title": "パッケージを選択",
-    "subtitle": "美しい家族の伝記を作成するために必要なすべて。",
+    "title": "Choose Your Package",
+    "subtitle": "Live checkout is paused while we run our free 10-family pilot.",
     "package": {
-      "title": "ファミリーサガパッケージ",
-      "subtitle": "AI搭載ストーリーテリングを備えた完全な家族伝記ソリューション",
-      "price": "$209",
-      "period": "一回払い",
+      "title": "Free Family Pilot",
+      "subtitle": "Guided first story for one narrator with audio and edited text",
+      "price": "Pilot",
+      "period": "no charge during pilot",
       "features": {
-        "unlimitedProjects": "無制限のプロジェクトを作成",
-        "unlimitedMembers": "無制限の家族メンバーを招待",
-        "aiPrompts": "AI搭載ストーリープロンプト",
-        "transcription": "プロフェッショナルな文字起こし",
-        "photoAudio": "写真と音声の統合",
-        "cloudStorage": "安全なクラウドストレージ",
-        "mobileWeb": "モバイルとWebアクセス",
-        "oneYear": "1年間のインタラクティブサービス",
-        "archival": "永続的なアーカイブモードアクセス"
+        "unlimitedProjects": "Create unlimited projects",
+        "unlimitedMembers": "Invite unlimited family members",
+        "aiPrompts": "AI-powered story prompts",
+        "transcription": "Professional transcription",
+        "photoAudio": "Photo and audio integration",
+        "cloudStorage": "Secure cloud storage",
+        "mobileWeb": "Mobile and web access",
+        "oneYear": "1 year of interactive service",
+        "archival": "Permanent archival mode access"
       },
-      "cta": "始める"
+      "cta": "Apply for Free Pilot"
     }
   },
   "checkout": {
@@ -57,32 +57,16 @@
     "security": {
       "ssl": "SSL暗号化",
       "secure": "安全な支払い",
-      "guarantee": "30日間保証"
+      "guarantee": "Pilot Access"
     },
-    "completePurchase": "購入を完了 - $209",
+    "completePurchase": "Apply for Free Pilot",
     "processing": "処理中...",
-    "terms": "購入を完了することで、利用規約とプライバシーポリシーに同意したことになります。30日以内であればいつでもキャンセルして全額返金を受けることができます。"
+    "terms": "Live payments are paused during the free family pilot. No card is charged."
   },
   "reviews": {
-    "title": "家族の声",
-    "rating": "1,200以上の家族から",
-    "testimonials": {
-      "sarah": {
-        "name": "Sarah Johnson",
-        "role": "家族史家",
-        "quote": "Sagaは、手遅れになる前に祖母の物語を記録するのに役立ちました。AIプロンプトは、私たちが知らなかった思い出を引き出しました。"
-      },
-      "michael": {
-        "name": "Michael Chen",
-        "role": "プロジェクトファシリテーター",
-        "quote": "文字起こしの品質は素晴らしく、家族協力機能により、誰もが簡単に貢献できました。"
-      },
-      "emma": {
-        "name": "Emma Rodriguez",
-        "role": "家族メンバー",
-        "quote": "お金を払う価値があります。私たちは今、永遠に続く家族の歴史の美しいデジタルアーカイブを持っています。"
-      }
-    }
+    "title": "Pilot Feedback",
+    "rating": "Early 10-family pilot in progress",
+    "testimonials": {}
   },
   "faq": {
     "title": "よくある質問",

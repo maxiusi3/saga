@@ -69,12 +69,12 @@
   },
   "wallet": {
     "title": "リソース残高",
-    "freeTrial": "無料トライアル",
+    "freeTrial": "ファミリーパイロット",
     "loading": "読み込み中",
     "projects": "プロジェクト",
     "facilitators": "ファシリテーター",
     "storytellers": "ストーリーテラー",
-    "freeTrialNote": "💡 無料トライアル、支払い不要"
+    "freeTrialNote": "パイロット期間中は無料でご案内します"
   },
   "project": {
     "yourProject": "あなたのプロジェクト",
