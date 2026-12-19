@@ -62,10 +62,14 @@ Configure these for Production. Add Preview equivalents when preview deploys nee
 
 | Variable | Visibility | Notes |
 | --- | --- | --- |
-| `NEXT_PUBLIC_WEB_URL` | Browser | Production app URL, for example `https://app.example.com`. |
-| `NEXT_PUBLIC_SITE_URL` | Browser | Same as production app URL unless a custom canonical URL differs. |
-| `NEXT_PUBLIC_APP_URL` | Browser | Used by invitation routes. |
-| `NEXT_PUBLIC_API_URL` | Browser | Usually `https://app.example.com/api`. |
+| `NEXT_PUBLIC_WEB_URL` | Browser | Production app URL: `https://yoursaga.de5.net`. |
+| `NEXT_PUBLIC_SITE_URL` | Browser | Same as production app URL: `https://yoursaga.de5.net`. |
+| `NEXT_PUBLIC_APP_URL` | Browser | Used by invitation routes: `https://yoursaga.de5.net`. |
+| `NEXT_PUBLIC_API_URL` | Browser | `https://yoursaga.de5.net/api`. |
+| `MEDIA_ASSETS_ENABLED` | Server only | Set to `true` to enable recording save, transcription, export, search, and pilot ledger routes (fail-closed otherwise). |
+| `INVITATION_TRANSACTIONS_ENABLED` | Server only | Set to `true` to enable sending and accepting project invitations (fail-closed otherwise). |
+| `INVITATION_MANAGEMENT_ENABLED` | Server only | Set to `true` to enable invitation management APIs (fail-closed otherwise). |
+| `PAYMENTS_MODE` | Server only | Set to `disabled` during the free family pilot, or `test` only in test environments with Stripe test keys. |
 | `NEXT_PUBLIC_SUPABASE_URL` | Browser | Supabase project URL. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Browser | Supabase anon key. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server only | Supabase service role key. Never expose client-side. |
@@ -116,20 +120,20 @@ Configure Supabase Auth URLs in `Authentication > URL Configuration`.
 Set Site URL to the production app URL:
 
 ```text
-https://app.example.com
+https://yoursaga.de5.net
 ```
 
 Add redirect URLs for every supported locale:
 
 ```text
-https://app.example.com/en/auth/callback
-https://app.example.com/zh-CN/auth/callback
-https://app.example.com/zh-TW/auth/callback
-https://app.example.com/ja/auth/callback
-https://app.example.com/ko/auth/callback
-https://app.example.com/es/auth/callback
-https://app.example.com/fr/auth/callback
-https://app.example.com/pt/auth/callback
+https://yoursaga.de5.net/en/auth/callback
+https://yoursaga.de5.net/zh-CN/auth/callback
+https://yoursaga.de5.net/zh-TW/auth/callback
+https://yoursaga.de5.net/ja/auth/callback
+https://yoursaga.de5.net/ko/auth/callback
+https://yoursaga.de5.net/es/auth/callback
+https://yoursaga.de5.net/fr/auth/callback
+https://yoursaga.de5.net/pt/auth/callback
 ```
 
 Add preview URL patterns only if preview deployments need OAuth or magic-link testing.

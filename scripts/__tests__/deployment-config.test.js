@@ -94,6 +94,7 @@ test('GitHub Actions separates CI, Vercel preview, Supabase production, and Verc
   ]) {
     assert.notEqual(step['working-directory'], 'packages/web')
   }
+  assert.ok(stepRuns(production, 'smoke-check-production.mjs'))
 })
 
 test('Vercel project config builds the web workspace from the monorepo root and defines cron jobs', () => {
@@ -157,6 +158,7 @@ test('Supabase CLI migrations contain the shipped database scripts in dependency
     '20261113000002_story_ai_edit.sql',
     '20261113000003_semantic_sources.sql',
     '20261113000004_hosting_reminders.sql',
+    '20261219000001_waitlist_pilot_metadata.sql',
   ])
 
   assert.equal(
@@ -247,6 +249,10 @@ test('environment example files document required deployment variables without r
     'STRIPE_SECRET_KEY',
     'ADMIN_CRON_SECRET',
     'NEXT_PUBLIC_WEB_URL',
+    'NEXT_PUBLIC_SITE_URL',
+    'MEDIA_ASSETS_ENABLED',
+    'INVITATION_TRANSACTIONS_ENABLED',
+    'INVITATION_MANAGEMENT_ENABLED',
   ]) {
     assert.match(productionExample, new RegExp(`^${key}=`, 'm'), `${key} missing from production env example`)
   }

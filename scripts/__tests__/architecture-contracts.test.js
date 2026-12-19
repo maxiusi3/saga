@@ -64,7 +64,7 @@ test('App Router top-level entries under packages/web/src/app/ isolate pages ins
 
   assert.deepEqual(
     entries,
-    ['[locale]', 'api', 'globals.css', 'layout.tsx', 'route.ts'],
+    ['[locale]', 'api', 'globals.css', 'layout.tsx', 'robots.ts', 'route.ts', 'sitemap.ts'],
     'All user-facing App Router pages must live under packages/web/src/app/[locale]/',
   )
 })
@@ -171,6 +171,7 @@ test('every API route enforces an approved auth/verification guard or is explici
   const PUBLIC_OR_DISABLED_API_ROUTES = new Set([
     'packages/web/src/app/api/health/route.ts',
     'packages/web/src/app/api/ai/health/route.ts',
+    'packages/web/src/app/api/first-story/preview/route.ts', // public IP-rate-limited 60s preview (2MB cap, no DB writes)
     'packages/web/src/app/api/admin/cleanup-invitations/route.ts', // disabled 503 via invitationSenderUnavailable()
     'packages/web/src/app/api/invitations/check-pending/route.ts', // disabled 503 static response
   ])
@@ -253,5 +254,53 @@ test('ESLint architectural rules actively catch synthetic violations', async () 
       ruleIds.includes(tc.expectedRule),
       `Expected ESLint to flag ${tc.name} with ${tc.expectedRule}, got: ${JSON.stringify(ruleIds)}`,
     )
+  }
+})
+
+test('source files never hardcode foreign saga-web.vercel.app domain', () => {
+  const sourceFiles = [
+    ...walkFiles(
+      path.join(rootDir, 'packages/shared/src'),
+      (f) => /\.(ts|tsx|js|cjs|mjs)$/.test(f) && !f.includes('__tests__'),
+    ),
+    ...walkFiles(
+      path.join(rootDir, 'packages/web/src'),
+      (f) => /\.(ts|tsx|js|cjs|mjs)$/.test(f) && !f.includes('__tests__'),
+    ),
+  ]
+  for (const file of sourceFiles) {
+    const content = fs.readFileSync(file, 'utf8')
+    assert.doesNotMatch(
+      content,
+      /saga-web\.vercel\.app/i,
+      `${rel(file)} must not hardcode the foreign saga-web.vercel.app domain`,
+    )
+  }
+})
+
+test('locale files do not contain fabricated statistics, testimonials, or unfulfilled trial claims', () => {
+  const localeFiles = walkFiles(
+    path.join(rootDir, 'packages/web/public/locales'),
+    (f) => f.endsWith('.json'),
+  )
+  assert.ok(localeFiles.length > 0, 'Expected locale JSON files')
+  const forbiddenClaims = [
+    /1,200\+/i,
+    /1,200以上/,
+    /Sarah Johnson/i,
+    /Michael Chen/i,
+    /Emily Rodriguez/i,
+    /Emma Rodriguez/i,
+    /No credit card required/i,
+  ]
+  for (const file of localeFiles) {
+    const content = fs.readFileSync(file, 'utf8')
+    for (const pattern of forbiddenClaims) {
+      assert.doesNotMatch(
+        content,
+        pattern,
+        `${rel(file)} contains fabricated or unfulfilled claim matching ${pattern}`,
+      )
+    }
   }
 })

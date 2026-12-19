@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { locales } from '@/i18n/config';
+import { getBaseUrl } from '@/lib/config';
 import type { ReactNode } from 'react';
 import SetLang from '@/components/i18n/set-lang';
 
@@ -16,11 +17,31 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props) {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: 'pages.home' });
+  const safeLocale = locales.includes(locale as (typeof locales)[number]) ? locale : 'en';
+  const t = await getTranslations({ locale: safeLocale, namespace: 'pages.home' });
+  const title = `${t('navigation.brandName')} - Family Biography Platform`;
+  const description = t('hero.subtitle');
 
   return {
-    title: t('navigation.brandName') + ' - Family Biography Platform',
-    description: t('hero.subtitle'),
+    metadataBase: new URL(getBaseUrl()),
+    title,
+    description,
+    alternates: {
+      canonical: `/${safeLocale}`,
+      languages: Object.fromEntries(locales.map((l) => [l, `/${l}`])),
+    },
+    openGraph: {
+      title,
+      description,
+      url: `/${safeLocale}`,
+      siteName: 'Saga',
+      type: 'website',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+    },
   };
 }
 
@@ -29,12 +50,9 @@ export default async function LocaleLayout({
   params,
 }: Props) {
   const { locale } = await params;
-  // Debug log to confirm the layout is reached and locale is parsed
-  console.log('[LocaleLayout] Rendering with locale:', locale)
 
   // Validate that the incoming `locale` parameter is valid
-  if (!locales.includes(locale as any)) {
-    console.warn('[LocaleLayout] Invalid locale, triggering notFound:', locale)
+  if (!locales.includes(locale as (typeof locales)[number])) {
     notFound();
   }
 
@@ -44,7 +62,9 @@ export default async function LocaleLayout({
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
       <SetLang />
-      {children}
+      <div data-saga-app="saga-web" data-saga-locale={locale}>
+        {children}
+      </div>
     </NextIntlClientProvider>
   );
 }

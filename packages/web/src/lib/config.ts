@@ -3,14 +3,33 @@
  * 根据环境自动选择正确的URL和配置
  */
 
+export const CANONICAL_PRODUCTION_URL = 'https://yoursaga.de5.net'
+
+export function normalizeOriginUrl(raw?: string | null): string | null {
+  if (!raw) return null
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+    return parsed.origin
+  } catch {
+    return null
+  }
+}
+
 // 获取当前环境的基础URL
 export function getBaseUrl(): string {
   // 在服务器端
   if (typeof window === 'undefined') {
     // 生产环境
     if (process.env.NODE_ENV === 'production') {
-      // 优先使用自定义域名，否则使用Vercel域名
-      return process.env.NEXT_PUBLIC_SITE_URL || 'https://saga-web.vercel.app'
+      return (
+        normalizeOriginUrl(process.env.NEXT_PUBLIC_SITE_URL) ||
+        normalizeOriginUrl(process.env.NEXT_PUBLIC_WEB_URL) ||
+        normalizeOriginUrl(process.env.NEXT_PUBLIC_APP_URL) ||
+        CANONICAL_PRODUCTION_URL
+      )
     }
     // 开发环境
     return 'http://localhost:3000'
