@@ -9,8 +9,9 @@
 
 :root {
   /* Font families */
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Georgia, "Songti SC", "Noto Serif CJK SC", STSong, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   
   /* Saga Design System Integration */
   --color-saga-green-primary: #2D5A3D;
@@ -357,4 +358,44 @@
 
 .btn-enhanced:hover::before {
   left: 100%;
+}
+
+/* Heirloom book printing styles */
+@media print {
+  @page {
+    margin: 18mm 16mm;
+  }
+
+  .no-print,
+  nav[role="navigation"],
+  nav[aria-label="Main navigation"],
+  header.no-print,
+  footer.no-print {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+    font-size: 12pt !important;
+    line-height: 1.65 !important;
+  }
+
+  .memoir-cover-page {
+    break-after: page;
+    page-break-after: always;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+  }
+
+  .memoir-chapter-card,
+  .memoir-story-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    box-shadow: none !important;
+    border-color: #d6d3d1 !important;
+    background: #ffffff !important;
+  }
 }

@@ -65,6 +65,23 @@ module.exports = {
         },
         
         // Saga Design System Colors
+        sage: {
+          50: '#F6F4EE',
+          100: '#EAE6DB',
+          200: '#D4DFD5',
+          300: '#A9C2B0',
+          400: '#769E83',
+          500: '#4A7C59',
+          600: '#2D5A3D',
+          700: '#234730',
+          800: '#1B3725',
+          900: '#13261A',
+        },
+        parchment: {
+          50: '#FCFBF8',
+          100: '#F8F5EE',
+          200: '#EFE9DC',
+        },
         'saga-green': {
           DEFAULT: '#2D5A3D',
           50: '#F0F9F4',
@@ -95,8 +112,9 @@ module.exports = {
         }
       },
       fontFamily: {
-        sans: ['var(--font-geist-sans)', 'system-ui', 'sans-serif'],
-        mono: ['var(--font-geist-mono)', 'monospace'],
+        sans: ['var(--font-sans)', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'system-ui', 'sans-serif'],
+        serif: ['var(--font-serif)', 'Iowan Old Style', 'Palatino Linotype', 'Georgia', 'Songti SC', 'Noto Serif CJK SC', 'serif'],
+        mono: ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       fontSize: {
         'display': ['3rem', { lineHeight: '3.5rem', fontWeight: '700' }],

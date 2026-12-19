@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { EnhancedButton } from '@/components/ui/enhanced-button'
 import { ProjectCard } from '@/components/ui/project-card'
 import { EnhancedCard, EnhancedCardContent, EnhancedCardHeader, EnhancedCardTitle } from '@/components/ui/enhanced-card'
@@ -12,17 +13,15 @@ import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { deriveDashboardFocus } from '@/lib/onboarding-state'
 import { trackFunnelEvent } from '@/lib/analytics'
+import { localizePath } from '@/lib/i18n/locale-path'
 
 export default function DashboardPage() {
   const { user } = useAuthStore()
+  const router = useRouter()
   const locale = useLocale()
   const tDashboard = useTranslations('dashboard')
   const zh = locale.toLowerCase().startsWith('zh')
-  const withLocale = (path: string) => {
-    if (!path.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
   const [projects, setProjects] = useState<ProjectWithMembers[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -255,9 +254,9 @@ export default function DashboardPage() {
                         status: m.status as 'active' | 'pending',
                       }))}
                       isOwner={project.is_owner}
-                      onEnter={() => { window.location.href = withLocale(`/dashboard/projects/${project.id}`) }}
-                      onManage={() => { window.location.href = withLocale(`/dashboard/projects/${project.id}/settings`) }}
-                      onMore={() => { window.location.href = withLocale(`/dashboard/projects/${project.id}/settings`) }}
+                      onEnter={() => { router.push(withLocale(`/dashboard/projects/${project.id}`)) }}
+                      onManage={() => { router.push(withLocale(`/dashboard/projects/${project.id}/settings`)) }}
+                      onMore={() => { router.push(withLocale(`/dashboard/projects/${project.id}/settings`)) }}
                     />
                   </div>
                 ))}
@@ -300,8 +299,8 @@ export default function DashboardPage() {
                         status: m.status as 'active' | 'pending',
                       }))}
                       isOwner={project.is_owner}
-                      onEnter={() => { window.location.href = withLocale(`/dashboard/projects/${project.id}`) }}
-                      onMore={() => { window.location.href = withLocale(`/dashboard/projects/${project.id}`) }}
+                      onEnter={() => { router.push(withLocale(`/dashboard/projects/${project.id}`)) }}
+                      onMore={() => { router.push(withLocale(`/dashboard/projects/${project.id}`)) }}
                     />
                   </div>
                 ))}

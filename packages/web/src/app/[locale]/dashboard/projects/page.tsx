@@ -10,6 +10,7 @@ import Link from 'next/link'
 import { useAuthStore } from '@/stores/auth-store'
 import { projectService, ProjectWithMembers } from '@/lib/projects'
 import { useTranslations } from 'next-intl'
+import { localizePath } from '@/lib/i18n/locale-path'
 
 // 模拟项目数据类型
 interface Project {
@@ -30,10 +31,7 @@ export default function ProjectsPage() {
   const locale = (params?.locale as string) || 'en'
   const tProjects = useTranslations('projects')
   const tCommon = useTranslations('common')
-  const withLocale = (path: string) => {
-    const normalized = path.startsWith('/') ? path : `/${path}`
-    return `/${locale}${normalized}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
   const [projects, setProjects] = useState<ProjectWithMembers[]>([])
   const [loading, setLoading] = useState(true)
 

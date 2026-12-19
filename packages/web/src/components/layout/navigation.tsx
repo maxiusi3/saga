@@ -10,6 +10,7 @@ import { NotificationBell } from '@/components/notifications/NotificationBell'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from 'next-intl'
 import LocaleSwitcher from '@/components/i18n/LocaleSwitcher'
+import { localizePath } from '@/lib/i18n/locale-path'
 
 export function Navigation() {
   const router = useRouter()
@@ -23,13 +24,7 @@ export function Navigation() {
   // Use the top-level 'nav' namespace defined in common.json
   const t = useTranslations('nav')
 
-  const withLocale = (path: string) => {
-    const normalized = path.startsWith('/') ? path : `/${path}`
-    // If pathname already includes a locale segment, keep it; otherwise prefix
-    const seg = normalized.split('/')[1]
-    if (seg === 'en' || seg === 'zh-CN' || seg === 'zh-TW') return normalized
-    return `/${locale}${normalized}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
 
   // Close menus when clicking outside
   useEffect(() => {

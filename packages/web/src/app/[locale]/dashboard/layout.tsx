@@ -8,6 +8,7 @@ import { BookOpen, Mic, User as UserIcon } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { useAuthStore } from '@/stores/auth-store'
 import { useLocale, useTranslations } from 'next-intl'
+import { localizePath } from '@/lib/i18n/locale-path'
 
 export default function DashboardLayout({
   children,
@@ -20,12 +21,7 @@ export default function DashboardLayout({
   const locale = useLocale()
   const t = useTranslations('common')
 
-  const withLocale = (path: string) => {
-    const normalized = path.startsWith('/') ? path : `/${path}`
-    const seg = normalized.split('/')[1]
-    if (seg === 'en' || seg === 'zh-CN' || seg === 'zh-TW') return normalized
-    return `/${locale}${normalized}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
 
   useEffect(() => {
     // Initialize auth store only once

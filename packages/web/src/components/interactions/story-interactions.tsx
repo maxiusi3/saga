@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Card } from '@/components/ui/card'
@@ -14,6 +15,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import { canUserPerformAction } from '@saga/shared'
 import { toast } from 'react-hot-toast'
 import { useLocale } from 'next-intl'
+import { localizePath } from '@/lib/i18n/locale-path'
 
 interface StoryInteractionsProps {
   storyId: string
@@ -33,12 +35,8 @@ export function StoryInteractions({
   className = ''
 }: StoryInteractionsProps) {
   const locale = useLocale()
-  const withLocale = (path: string) => {
-    if (!path || typeof path !== 'string') return path as any
-    if (!path.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const router = useRouter()
+  const withLocale = (path: string) => localizePath(path, locale)
   const { user } = useAuthStore()
   const [interactions, setInteractions] = useState<Interaction[]>([])
   const [loading, setLoading] = useState(true)
@@ -274,7 +272,7 @@ export function StoryInteractions({
                             followup: interaction.id,
                             content: interaction.content
                           })
-                          window.location.href = withLocale(`/dashboard/projects/${projectId}/record?${params.toString()}`)
+                          router.push(withLocale(`/dashboard/projects/${projectId}/record?${params.toString()}`))
                         }}
                         className="h-7 px-2"
                       >
