@@ -22,6 +22,7 @@ import { aiService, AIContent as AIContentType } from '@/lib/ai-service'
 import { agentService } from '@/lib/agent-service'
 import { saveLocalRecording, clearSavedLocalRecording, type RecordingSaveProgress } from '@/lib/recording-save-flow'
 import type { RecordingSaveMetadata, RecordingSaveReceipt } from '@/lib/recording-save-contract'
+import { trackFunnelEvent } from '@/lib/analytics'
 
 type RecordingMode = 'deep_dive' | 'chat'
 type Stage = 'hub' | 'recording' | 'review' | 'textFallback' | 'submission'
@@ -233,7 +234,11 @@ function ScopedProjectRecordPage() {
       }})
       if (!options.isCurrent()) return
       if (result.state === 'pending') setSavePending(true)
-      else { setSaveReceipt(result.receipt); setSavedStoryId(result.receipt.storyId) }
+      else {
+        setSaveReceipt(result.receipt)
+        setSavedStoryId(result.receipt.storyId)
+        trackFunnelEvent('story_saved', { projectId, locale, mode })
+      }
     } catch (error) {
       if (options.isCurrent()) setSaveError(error instanceof Error && error.message === 'recording_lock_unavailable' ? 'unsupported' :
         error instanceof Error && error.message === 'recording_busy' ? 'busy' : 'unavailable')
@@ -277,6 +282,7 @@ function ScopedProjectRecordPage() {
       if (!story) throw new Error('Failed to create story')
 
       setSavedStoryId(story.id)
+      trackFunnelEvent('story_saved', { projectId, locale, mode: 'text' })
       void agentService.processStoryWithEditorAgent({ storyId: story.id }).catch(error => {
         console.warn('[record/page] editor agent processing failed:', error)
       })
@@ -444,6 +450,19 @@ function ScopedProjectRecordPage() {
               <a className="font-medium underline underline-offset-4" href={withLocale(`/dashboard/projects/${projectId}/stories/${saveReceipt.storyId}`)}>{tf('openStory')}</a>
               <audio controls preload="none" src={saveReceipt.playbackUrl} aria-label={tf('playback')} className="w-full" onError={()=>setSaveError('playbackError')} />
               {!localCleared && <Button type="button" variant="outline" disabled={isSubmitting} onClick={()=>void handleClearLocal()}>{tf('clearLocal')}</Button>}
+              <Button
+                type="button"
+                variant="default"
+                onClick={() => {
+                  const nextPrompt = currentPrompt ? getAlternateGentlePrompt(currentPrompt.id) : getNextPrompt()
+                  setCurrentPrompt(nextPrompt)
+                  resetRecording()
+                  setStage('hub')
+                  trackFunnelEvent('second_story_started', { projectId, locale, source: 'post_save_receipt' })
+                }}
+              >
+                {locale.toLowerCase().startsWith('zh') ? '继续录下一段故事' : 'Record another story'}
+              </Button>
             </>}
           </Card>}
           </div>

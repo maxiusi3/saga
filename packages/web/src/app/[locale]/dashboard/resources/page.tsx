@@ -230,8 +230,10 @@ export default function ResourcesPage() {
                 <p className="text-sm text-muted-foreground">
                   {t('purchase.project.description')}
                 </p>
-                <Button variant="outline" size="sm" className="w-full">
-                  {t('purchase.button')}
+                <Button asChild variant="outline" size="sm" className="w-full">
+                  <Link href={withLocale('/dashboard/purchase')}>
+                    {t('purchase.button')}
+                  </Link>
                 </Button>
               </div>
             </div>
@@ -246,8 +248,10 @@ export default function ResourcesPage() {
                 <p className="text-sm text-muted-foreground">
                   {t('purchase.facilitator.description')}
                 </p>
-                <Button variant="outline" size="sm" className="w-full">
-                  {t('purchase.button')}
+                <Button asChild variant="outline" size="sm" className="w-full">
+                  <Link href={withLocale('/dashboard/purchase')}>
+                    {t('purchase.button')}
+                  </Link>
                 </Button>
               </div>
             </div>
@@ -262,8 +266,10 @@ export default function ResourcesPage() {
                 <p className="text-sm text-muted-foreground">
                   {t('purchase.storyteller.description')}
                 </p>
-                <Button variant="outline" size="sm" className="w-full">
-                  {t('purchase.button')}
+                <Button asChild variant="outline" size="sm" className="w-full">
+                  <Link href={withLocale('/dashboard/purchase')}>
+                    {t('purchase.button')}
+                  </Link>
                 </Button>
               </div>
             </div>

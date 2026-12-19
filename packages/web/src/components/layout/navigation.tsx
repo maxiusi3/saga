@@ -7,7 +7,6 @@ import { useAuthStore } from '@/stores/auth-store'
 import { generateInitials } from '@/lib/utils'
 import { toast } from 'react-hot-toast'
 import { NotificationBell } from '@/components/notifications/NotificationBell'
-import { WalletBalanceDropdown } from '@/components/wallet/wallet-balance-dropdown'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from 'next-intl'
 import LocaleSwitcher from '@/components/i18n/LocaleSwitcher'
@@ -146,6 +145,16 @@ export function Navigation() {
               >
                 {t('projects')}
               </Link>
+              <Link
+                href={withLocale('/first-story')}
+                className={`px-3 py-2 rounded-md text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary ${
+                  isActivePath('/first-story')
+                    ? 'text-primary bg-primary/10'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                }`}
+              >
+                {locale.toLowerCase().startsWith('zh') ? '60 秒试录' : '60s Story'}
+              </Link>
               {/* Stories nav temporarily hidden (no route yet) */}
               {/* <Link
                 href="/dashboard/stories"
@@ -166,9 +175,6 @@ export function Navigation() {
             <LocaleSwitcher />
             {/* Notifications */}
             <NotificationBell />
-
-            {/* Wallet Balance */}
-            <WalletBalanceDropdown />
 
             {/* Profile dropdown */}
             <div className="relative" ref={profileMenuRef}>
@@ -218,6 +224,14 @@ export function Navigation() {
                     >
                       {t('settings')}
                     </Link>
+
+                    <Link
+                      href={withLocale('/dashboard/resources')}
+                      className="block px-4 py-2 text-sm text-muted-foreground hover:bg-muted"
+                      onClick={() => setIsProfileMenuOpen(false)}
+                    >
+                      {locale.toLowerCase().startsWith('zh') ? '资源与试点' : 'Resources & Pilot'}
+                    </Link>
                     
                     <button
                       onClick={() => {
@@ -253,6 +267,13 @@ export function Navigation() {
               onClick={() => setIsMobileMenuOpen(false)}
             >
               {t('projects')}
+            </Link>
+            <Link
+              href={withLocale('/first-story')}
+              className="block pl-3 pr-4 py-2 text-base font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50"
+              onClick={() => setIsMobileMenuOpen(false)}
+            >
+              {locale.toLowerCase().startsWith('zh') ? '60 秒试录' : '60s Story'}
             </Link>
             {/* Stories nav temporarily hidden (no route yet) */}
             {/* <Link

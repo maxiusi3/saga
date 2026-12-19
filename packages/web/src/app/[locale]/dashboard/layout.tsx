@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Navigation } from '@/components/layout/navigation'
 import Link from 'next/link'
-import { BookOpen, Gem, User as UserIcon } from 'lucide-react'
+import { BookOpen, Mic, User as UserIcon } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { useAuthStore } from '@/stores/auth-store'
 import { useLocale, useTranslations } from 'next-intl'
@@ -28,38 +28,27 @@ export default function DashboardLayout({
   }
 
   useEffect(() => {
-    console.log('Dashboard Layout: Auth state check', { user: !!user, isLoading, isAuthenticated, initialized })
-
     // Initialize auth store only once
     if (!user && !isLoading && !initialized) {
-      console.log('Dashboard Layout: Initializing auth store (first time)')
       setInitialized(true)
       initialize()
     }
   }, [user, isLoading, initialized, initialize])
 
   useEffect(() => {
-    console.log('Dashboard Layout: Redirect check', { isLoading, isAuthenticated })
-
     // Add delay before redirecting to allow session sync
     if (!isLoading && !isAuthenticated) {
-      console.log('Dashboard Layout: Setting redirect timer (2s)')
       const timer = setTimeout(() => {
-        console.log('Dashboard Layout: Redirecting to signin')
         router.push(withLocale('/auth/signin'))
       }, 2000) // Wait 2 seconds for auth state to sync
 
       return () => {
-        console.log('Dashboard Layout: Clearing redirect timer')
         clearTimeout(timer)
       }
     }
   }, [isAuthenticated, isLoading, router])
 
-  console.log('Dashboard Layout: Render decision', { isLoading, isAuthenticated, user: !!user })
-
   if (isLoading) {
-    console.log('Dashboard Layout: Showing loading spinner')
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
@@ -68,7 +57,6 @@ export default function DashboardLayout({
   }
 
   if (!isAuthenticated || !user) {
-    console.log('Dashboard Layout: Not authenticated, returning null')
     return null
   }
 
@@ -92,9 +80,9 @@ export default function DashboardLayout({
             </Link>
           </Button>
           <Button asChild variant="ghost" className="flex-1 flex-col h-auto py-2 text-xs rounded-none">
-            <Link href={withLocale('/dashboard/resources')}>
-              <Gem className="w-5 h-5 mb-1" />
-              <span>{t('mobileNav.resources')}</span>
+            <Link href={withLocale('/first-story')}>
+              <Mic className="w-5 h-5 mb-1" />
+              <span>{locale.toLowerCase().startsWith('zh') ? '60 秒试录' : '60s Story'}</span>
             </Link>
           </Button>
           <Button asChild variant="ghost" className="flex-1 flex-col h-auto py-2 text-xs rounded-none">

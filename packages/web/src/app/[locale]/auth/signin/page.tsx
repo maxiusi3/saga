@@ -14,6 +14,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { createClientSupabase } from '@/lib/supabase'
 import { useLocale, useTranslations } from 'next-intl'
 import { AUTH_RETURN_ERROR, authLocale, authReturnTarget, hasVerifiedSession, parseSessionReturn, removeLegacyAuthNext } from '@/lib/auth-return'
+import { trackFunnelEvent } from '@/lib/analytics'
 
 function SignInPageContent() {
   const [email, setEmail] = useState('')
@@ -105,6 +106,7 @@ function SignInPageContent() {
     const flow = flowRef.current
     setIsLoading(true)
     setMessage('')
+    trackFunnelEvent('signin_started', { method: 'google', locale: safeLocale })
     try {
       const redirectTo = providerRedirect()
       const { data, error } = await createClientSupabase().auth.signInWithOAuth({
@@ -135,6 +137,7 @@ function SignInPageContent() {
     const flow = flowRef.current
     setIsLoading(true)
     setMessage('')
+    trackFunnelEvent('signin_started', { method: 'email', locale: safeLocale })
     try {
       const { error } = await createClientSupabase().auth.signInWithOtp({
         email, options: { emailRedirectTo: providerRedirect() },

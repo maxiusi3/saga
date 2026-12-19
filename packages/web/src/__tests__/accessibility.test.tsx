@@ -407,11 +407,12 @@ describe('Accessibility Tests', () => {
       
       render(<DashboardPage />)
       
-      // Touch targets should be large enough
-      const buttons = screen.getAllByRole('button')
-      const links = screen.getAllByRole('link')
+      // Touch targets should be large enough across all interactive elements
+      const buttons = screen.queryAllByRole('button')
+      const links = screen.queryAllByRole('link')
       
       const allInteractiveElements = [...buttons, ...links]
+      expect(allInteractiveElements.length).toBeGreaterThan(0)
       expect(allInteractiveElements.some(element =>
         element.className.includes('touch-target')
       )).toBe(true)

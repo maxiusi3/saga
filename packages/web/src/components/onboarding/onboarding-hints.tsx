@@ -36,7 +36,7 @@ export function OnboardingHints({ className = '' }: OnboardingHintsProps) {
       case 'create-project':
         return (
           <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground">
-            <Link href={withLocale('/dashboard/projects/new')}>
+            <Link href={withLocale('/dashboard/projects/create')}>
               {t('createProject')}
             </Link>
           </Button>
@@ -265,7 +265,7 @@ export function OnboardingEmptyState({
           
           <div className="space-y-4">
             <Button asChild size="lg" className="touch-target-large bg-primary hover:bg-primary/90 text-primary-foreground w-full">
-              <Link href={withLocale('/dashboard/projects/new')}>
+              <Link href={withLocale('/dashboard/projects/create')}>
                 <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                 </svg>

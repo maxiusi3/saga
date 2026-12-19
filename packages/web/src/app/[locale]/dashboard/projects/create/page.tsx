@@ -12,6 +12,7 @@ import { ArrowLeft, BookOpen, Users, Sparkles } from 'lucide-react'
 import Link from 'next/link'
 import { useAuthStore } from '@/stores/auth-store'
 import { projectService } from '@/lib/projects'
+import { trackFunnelEvent } from '@/lib/analytics'
 import { toast } from 'react-hot-toast'
 
 export default function CreateProjectPage() {
@@ -48,6 +49,7 @@ export default function CreateProjectPage() {
         role: 'facilitator'
       })
       if (!project) throw new Error('Failed to create project')
+      trackFunnelEvent('project_created', { locale, source: 'create_project_page' })
       toast.success(t('success.created'))
       router.push(withLocale(`/dashboard/projects/${project.id}`))
     } catch (failure) {
@@ -130,7 +132,11 @@ export default function CreateProjectPage() {
 
               <div className="space-y-2 rounded-lg bg-muted/30 p-5">
                 <p className="text-sm text-muted-foreground">Creating a project uses one verified project purchase. You will manage the project and can invite its storyteller after creation.</p>
-                <Link className="inline-flex min-h-[44px] items-center font-medium underline" href={withLocale('/dashboard/purchase')}>View purchases and project rights</Link>
+                <div className="flex flex-wrap gap-4 pt-1 text-sm">
+                  <Link className="inline-flex min-h-[44px] items-center font-medium underline" href={withLocale('/dashboard/purchase')}>View purchases and project rights</Link>
+                  <Link className="inline-flex min-h-[44px] items-center font-medium text-primary underline" href={withLocale('/first-story')}>Try a 60-second story free</Link>
+                  <Link className="inline-flex min-h-[44px] items-center font-medium text-primary underline" href={withLocale('/#pilot-apply')}>Apply for free family pilot</Link>
+                </div>
               </div>
               {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
 

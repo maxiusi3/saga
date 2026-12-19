@@ -1,83 +1,51 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { EnhancedButton } from "@/components/ui/enhanced-button"
-import { StatsCard } from "@/components/ui/stats-card"
-import { ProjectCard } from "@/components/ui/project-card"
-import { EnhancedCard, EnhancedCardContent, EnhancedCardHeader, EnhancedCardTitle } from "@/components/ui/enhanced-card"
-import { Users, BookOpen, Plus, Star, Lightbulb } from "lucide-react"
-import { settingsService, ResourceWallet } from '@/services/settings-service'
+import { EnhancedButton } from '@/components/ui/enhanced-button'
+import { ProjectCard } from '@/components/ui/project-card'
+import { EnhancedCard, EnhancedCardContent, EnhancedCardHeader, EnhancedCardTitle } from '@/components/ui/enhanced-card'
+import { BookOpen, Plus, Mic, ArrowRight, Lightbulb } from 'lucide-react'
 import { projectService, ProjectWithMembers } from '@/lib/projects'
 import { useAuthStore } from '@/stores/auth-store'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
+import { deriveDashboardFocus } from '@/lib/onboarding-state'
+import { trackFunnelEvent } from '@/lib/analytics'
 
 export default function DashboardPage() {
   const { user } = useAuthStore()
   const locale = useLocale()
   const tDashboard = useTranslations('dashboard')
-  const tCommon = useTranslations('common.actions')
+  const zh = locale.toLowerCase().startsWith('zh')
   const withLocale = (path: string) => {
     if (!path.startsWith('/')) return path
     if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
     return `/${locale}${path}`
   }
   const [projects, setProjects] = useState<ProjectWithMembers[]>([])
-  const [resourceWallet, setResourceWallet] = useState<ResourceWallet | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const loadDashboardData = async () => {
       if (!user?.id) {
-        console.log('Dashboard: No user ID, cannot load data')
         setProjects([])
-        setResourceWallet(null)
         setLoading(false)
         return
       }
 
       try {
         setLoading(true)
-        console.log('Dashboard: Loading data for user:', user.id)
-        
-        // Load resource wallet with timeout
-        console.log('Dashboard: Fetching wallet...')
-        try {
-          const walletPromise = settingsService.getResourceWallet()
-          const timeoutPromise = new Promise((_, reject) => 
-            setTimeout(() => reject(new Error('Wallet fetch timeout')), 5000)
-          )
-          const wallet = await Promise.race([walletPromise, timeoutPromise]) as any
-          console.log('Dashboard: Wallet loaded:', wallet)
-          setResourceWallet(wallet)
-        } catch (walletError) {
-          console.error('Dashboard: Wallet fetch failed:', walletError)
-          // Set to null to show error state instead of fake data
-          setResourceWallet(null)
-        }
-
-        // Try to load projects with timeout
-        console.log('Dashboard: Fetching projects...')
-        try {
-          const projectsPromise = projectService.getUserProjects(user.id)
-          const timeoutPromise = new Promise((_, reject) => 
-            setTimeout(() => reject(new Error('Projects fetch timeout')), 5000)
-          )
-          const userProjects = await Promise.race([projectsPromise, timeoutPromise]) as any
-          console.log('Dashboard: Projects loaded:', userProjects?.length || 0)
-          setProjects(userProjects || [])
-        } catch (projectError) {
-          console.warn('Dashboard: Projects fetch failed:', projectError)
-          setProjects([])
-        }
-      } catch (error) {
-        console.error('Dashboard: Error loading data:', error)
-        // Don't use fallback data - let it fail properly
+        const projectsPromise = projectService.getUserProjects(user.id)
+        const timeoutPromise = new Promise<ProjectWithMembers[]>((_, reject) =>
+          setTimeout(() => reject(new Error('Projects fetch timeout')), 5000),
+        )
+        const userProjects = await Promise.race([projectsPromise, timeoutPromise])
+        setProjects(userProjects || [])
+      } catch (projectError) {
+        console.warn('Dashboard: Projects fetch failed:', projectError)
         setProjects([])
-        setResourceWallet(null)
       } finally {
-        console.log('Dashboard: Setting loading to false')
         setLoading(false)
       }
     }
@@ -85,25 +53,9 @@ export default function DashboardPage() {
     loadDashboardData()
   }, [user?.id])
 
-  const ownedProjects = projects.filter(p => p.is_owner)
-  const participatingProjects = projects.filter(p => !p.is_owner)
-
-  console.log('Dashboard: Render state:', {
-    loading,
-    hasUser: !!user,
-    hasWallet: !!resourceWallet,
-    projectsCount: projects.length,
-    ownedCount: ownedProjects.length,
-    participatingCount: participatingProjects.length
-  })
-
-  // Emergency fallback - if data loaded but still showing loading, force it off
-  useEffect(() => {
-    if (resourceWallet && projects.length >= 0 && loading) {
-      console.log('Dashboard: Force setting loading to false')
-      setLoading(false)
-    }
-  }, [resourceWallet, projects, loading])
+  const ownedProjects = projects.filter((p) => p.is_owner)
+  const participatingProjects = projects.filter((p) => !p.is_owner)
+  const focus = deriveDashboardFocus({ ownedProjects, participatingProjects })
 
   if (loading) {
     return (
@@ -123,13 +75,9 @@ export default function DashboardPage() {
           </div>
         </header>
         <main id="main-content" className="container-responsive container mx-auto px-6 py-8" aria-busy="true">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-            {[1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-24" />
-            ))}
-          </div>
+          <Skeleton className="h-36 w-full mb-8" />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {[1, 2, 3, 4].map((i) => (
+            {[1, 2].map((i) => (
               <Skeleton key={i} className="h-48" />
             ))}
           </div>
@@ -138,22 +86,59 @@ export default function DashboardPage() {
     )
   }
 
+  const focusCopy = {
+    first_story: {
+      title: zh ? '开始你的第一段 60 秒故事' : 'Start your first 60-second story',
+      subtitle: zh
+        ? '试点期间无需购买项目即可先试录 60 秒，立即看到转录、标题和追问。正式家庭项目可通过试点申请开通。'
+        : 'No purchase needed to try your first 60-second recording and see a transcript, title, and follow-ups today.',
+      primaryLabel: zh ? '开始 60 秒试录' : 'Start 60-Second Story',
+      secondaryLabel: zh ? '申请免费家庭试点' : 'Apply for Free Pilot',
+    },
+    record_invited: {
+      title: zh ? '有人邀请你讲第一段故事' : 'Ready to record your first invited story',
+      subtitle: zh
+        ? '点一下直接进入录音页，回答一个轻松的具体问题即可。'
+        : 'Open the recorder to answer one simple, gentle question in your own voice.',
+      primaryLabel: zh ? '开始第一次访谈' : 'Start First Interview',
+      secondaryLabel: zh ? '查看项目' : 'Open Project',
+    },
+    record_first: {
+      title: zh ? '录下这个项目的第一段故事' : 'Record the first story in your project',
+      subtitle: zh
+        ? '不必一次讲完人生，先从一段 1–2 分钟的小回忆开始。'
+        : 'You do not need to finish everything at once—start with one short memory.',
+      primaryLabel: zh ? '开始第一次访谈' : 'Start First Interview',
+      secondaryLabel: zh ? '查看项目' : 'Open Project',
+    },
+    record_next: {
+      title: zh ? '继续记录下一段故事' : 'Record your next story',
+      subtitle: zh
+        ? '每一次短对话都会自然积累成家族章节。'
+        : 'Each short conversation adds another chapter to your family archive.',
+      primaryLabel: zh ? '继续录制故事' : 'Record Next Story',
+      secondaryLabel: zh ? '查看已有故事' : 'View Stories',
+    },
+  }[focus.kind]
+
   return (
-    <div className="min-h-screen bg-background" style={{ minHeight: '100vh', backgroundColor: 'var(--background, #ffffff)' }}>
+    <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="border-b border-border bg-background/95 backdrop-blur-sm">
         <div className="container mx-auto px-6 py-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center space-x-4">
               <div className="w-10 h-10 bg-gradient-to-br from-primary to-secondary rounded-xl flex items-center justify-center">
                 <BookOpen className="h-6 w-6 text-white" />
               </div>
               <div>
                 <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
-                  {tDashboard('page.welcome', { name: user?.user_metadata?.name || user?.email?.split('@')[0] || 'User' })}
+                  {tDashboard('page.welcome', {
+                    name: user?.user_metadata?.name || user?.email?.split('@')[0] || 'User',
+                  })}
                 </h1>
                 <p className="text-muted-foreground">
-                  {projects.length} {tDashboard('welcomeHeader.metrics.projects')} • {resourceWallet?.facilitator_seats || 0} {tDashboard('welcomeHeader.metrics.facilitatorSeats')} • {resourceWallet?.storyteller_seats || 0} {tDashboard('welcomeHeader.metrics.storytellerSeats')}
+                  {projects.length} {tDashboard('welcomeHeader.metrics.projects')}
                 </p>
               </div>
             </div>
@@ -176,63 +161,71 @@ export default function DashboardPage() {
 
       <main id="main-content" className="container-responsive container mx-auto px-6 py-8">
         <div className="space-y-8">
-            {/* Resource Overview */}
-            <section>
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-semibold text-foreground">{tDashboard('sections.yourResources')}</h2>
-                <EnhancedButton 
-                  variant="outline" 
-                  size="sm"
-                  onClick={() => window.location.href = withLocale('/dashboard/purchase')}
-                >
-                  {tCommon('purchaseMore')}
-                </EnhancedButton>
-              </div>
-              
-              <div className="grid-responsive grid grid-cols-1 md:grid-cols-3 gap-4">
-                <StatsCard
-                  title={tDashboard('welcomeHeader.metrics.projectVouchers')}
-                  value={`${resourceWallet?.project_vouchers || 0}/1`}
-                  description={tDashboard('resources.availableProjectVouchers')}
-                  icon={<BookOpen className="w-5 h-5" />}
-                  variant="info"
-                  className="bg-gradient-to-br from-info/5 to-info/10"
-                />
-                <StatsCard
-                  title={tDashboard('welcomeHeader.metrics.facilitatorSeats')}
-                  value={`${resourceWallet?.facilitator_seats || 0}/2`}
-                  description={tDashboard('resources.availableFacilitatorSeats')}
-                  icon={<Users className="w-5 h-5" />}
-                  variant="success"
-                  className="bg-gradient-to-br from-success/5 to-success/10"
-                />
-                <StatsCard
-                  title={tDashboard('welcomeHeader.metrics.storytellerSeats')}
-                  value={`${resourceWallet?.storyteller_seats || 0}/2`}
-                  description={tDashboard('resources.availableStorytellerSeats')}
-                  icon={<Star className="w-5 h-5" />}
-                  variant="warning"
-                  className="bg-gradient-to-br from-warning/5 to-warning/10"
-                />
-              </div>
-            </section>
-
-            {/* My Projects */}
-            <section>
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-semibold text-foreground">{tDashboard('sections.myProjects')}</h2>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-muted-foreground">{tDashboard('page.ownedCount', { count: ownedProjects.length })}</span>
+          {/* Single Primary Action Focus Card (derived from real server state) */}
+          <section aria-label={focusCopy.title}>
+            <EnhancedCard className="p-6 sm:p-8 bg-gradient-to-br from-primary/10 to-secondary/5 border-primary/25">
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-2 max-w-2xl">
+                  <h2 className="text-xl sm:text-2xl font-bold text-foreground">
+                    {focusCopy.title}
+                  </h2>
+                  <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
+                    {focusCopy.subtitle}
+                  </p>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-3 shrink-0">
+                  <EnhancedButton asChild size="lg" className="touch-target">
+                    <Link
+                      href={withLocale(focus.primaryHref)}
+                      onClick={() =>
+                        trackFunnelEvent(
+                          focus.kind === 'first_story' ? 'cta_clicked' : 'recording_started',
+                          { locale, source: 'dashboard_focus', kind: focus.kind },
+                        )
+                      }
+                    >
+                      <Mic className="h-4 w-4 mr-2" />
+                      {focusCopy.primaryLabel}
+                    </Link>
+                  </EnhancedButton>
+                  <EnhancedButton asChild variant="outline" size="lg" className="touch-target">
+                    <Link href={withLocale(focus.secondaryHref)}>
+                      {focusCopy.secondaryLabel}
+                      <ArrowRight className="h-4 w-4 ml-2" />
+                    </Link>
+                  </EnhancedButton>
                 </div>
               </div>
-              
-              {ownedProjects.length === 0 ? (
-                <EnhancedCard className="p-8 text-center bg-gradient-to-br from-primary/5 to-primary/10 border-primary/20" role="list" aria-label={tDashboard('sections.myProjects')}>
-                  <div className="space-y-4" role="listitem">
-                    <div className="text-4xl mb-4">{tDashboard('page.empty.owned.emoji')}</div>
-                    <h3 className="text-lg font-semibold text-foreground">{tDashboard('page.empty.owned.title')}</h3>
-                    <p className="text-muted-foreground">{tDashboard('page.empty.owned.subtitle')}</p>
+            </EnhancedCard>
+          </section>
+
+          {/* My Projects */}
+          <section>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-semibold text-foreground">{tDashboard('sections.myProjects')}</h2>
+              <span className="text-sm text-muted-foreground">
+                {tDashboard('page.ownedCount', { count: ownedProjects.length })}
+              </span>
+            </div>
+
+            {ownedProjects.length === 0 ? (
+              <EnhancedCard
+                className="p-8 text-center bg-gradient-to-br from-primary/5 to-primary/10 border-primary/20"
+                role="list"
+                aria-label={tDashboard('sections.myProjects')}
+              >
+                <div className="space-y-4" role="listitem">
+                  <div className="text-4xl mb-4">{tDashboard('page.empty.owned.emoji')}</div>
+                  <h3 className="text-lg font-semibold text-foreground">{tDashboard('page.empty.owned.title')}</h3>
+                  <p className="text-muted-foreground">{tDashboard('page.empty.owned.subtitle')}</p>
+                  <div className="flex flex-col sm:flex-row gap-3 justify-center">
                     <EnhancedButton asChild className="touch-target-large mobile-full">
+                      <Link href={withLocale('/first-story')}>
+                        <Mic className="h-4 w-4 mr-2" />
+                        {zh ? '体验 60 秒首故事' : 'Try 60-Second Story'}
+                      </Link>
+                    </EnhancedButton>
+                    <EnhancedButton asChild variant="outline" className="touch-target mobile-full">
                       <Link
                         href={withLocale('/dashboard/projects/create')}
                         aria-label={tDashboard('actions.createNewSaga')}
@@ -242,105 +235,122 @@ export default function DashboardPage() {
                       </Link>
                     </EnhancedButton>
                   </div>
-                </EnhancedCard>
-              ) : (
-                <div className="grid-responsive grid grid-cols-1 md:grid-cols-2 gap-6" role="list" aria-label={tDashboard('sections.myProjects')}>
-                  {ownedProjects.map((project) => (
-                    <div key={project.id} role="listitem">
-                      <ProjectCard
-                        id={project.id}
-                        title={project.name}
-                        description={project.description || ''}
-                        createdAt={new Date(project.created_at).toLocaleDateString(locale, { month: 'long', year: 'numeric' })}
-                        storyCount={project.story_count}
-                        status={project.status as 'active' | 'archived'}
-                        members={project.members.map(m => ({
-                          id: m.id,
-                          name: `User ${m.user_id.slice(0, 8)}`,
-                          role: m.role as 'owner' | 'facilitator' | 'storyteller',
-                          status: m.status as 'active' | 'pending'
-                        }))}
-                        isOwner={project.is_owner}
-                        onEnter={() => window.location.href = withLocale(`/dashboard/projects/${project.id}`)}
-                        onManage={() => window.location.href = withLocale(`/dashboard/projects/${project.id}/settings`)}
-                        onMore={() => console.log('More options:', project.id)}
-                      />
-                    </div>
-                  ))}
                 </div>
-              )}
-            </section>
-
-            {/* Participating Projects */}
-            <section>
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-semibold text-foreground">{tDashboard('sections.projectsImIn')}</h2>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-muted-foreground">{tDashboard('page.participatingCount', { count: participatingProjects.length })}</span>
-                </div>
-              </div>
-              
-              {participatingProjects.length === 0 ? (
-                <EnhancedCard className="p-8 text-center" role="list" aria-label={tDashboard('sections.projectsImIn')}>
-                  <div className="space-y-4" role="listitem">
-                    <div className="text-4xl mb-4">{tDashboard('page.empty.participating.emoji')}</div>
-                    <h3 className="text-lg font-semibold text-foreground">{tDashboard('page.empty.participating.title')}</h3>
-                    <p className="text-muted-foreground">{tDashboard('page.empty.participating.subtitle')}</p>
-                  </div>
-                </EnhancedCard>
-              ) : (
-                <div className="grid-responsive grid grid-cols-1 md:grid-cols-2 gap-6" role="list" aria-label={tDashboard('sections.projectsImIn')}>
-                  {participatingProjects.map((project) => (
-                    <div key={project.id} role="listitem">
-                      <ProjectCard
-                        id={project.id}
-                        title={project.name}
-                        description={project.description || ''}
-                        createdAt={new Date(project.created_at).toLocaleDateString(locale, { month: 'long', year: 'numeric' })}
-                        storyCount={project.story_count}
-                        status={project.status as 'active' | 'archived'}
-                        members={project.members.map(m => ({
-                          id: m.id,
-                          name: `User ${m.user_id.slice(0, 8)}`,
-                          role: m.role as 'owner' | 'facilitator' | 'storyteller',
-                          status: m.status as 'active' | 'pending'
-                        }))}
-                        isOwner={project.is_owner}
-                        onEnter={() => window.location.href = withLocale(`/dashboard/projects/${project.id}`)}
-                        onMore={() => console.log('More options:', project.id)}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            {/* Quick Actions */}
-            <section>
-              <EnhancedCard className="bg-gradient-to-br from-primary/5 to-secondary/5 border-primary/20">
-                <EnhancedCardHeader>
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gradient-to-br from-primary/20 to-secondary/20 rounded-lg flex items-center justify-center">
-                      <Lightbulb className="h-5 w-5 text-primary" />
-                    </div>
-                    <div>
-                      <EnhancedCardTitle>{tDashboard('page.quickActions.title')}</EnhancedCardTitle>
-                      <p className="text-sm text-muted-foreground">{tDashboard('page.quickActions.subtitle')}</p>
-                    </div>
-                  </div>
-                </EnhancedCardHeader>
-                <EnhancedCardContent>
-                  <div className="flex flex-wrap gap-3">
-                    <EnhancedButton variant="default" size="sm">
-                      {tDashboard('page.quickActions.recordStory')}
-                    </EnhancedButton>
-                    <EnhancedButton variant="outline" size="sm">
-                      {tDashboard('page.quickActions.reviewPending')}
-                    </EnhancedButton>
-                  </div>
-                </EnhancedCardContent>
               </EnhancedCard>
-            </section>
+            ) : (
+              <div className="grid-responsive grid grid-cols-1 md:grid-cols-2 gap-6" role="list" aria-label={tDashboard('sections.myProjects')}>
+                {ownedProjects.map((project) => (
+                  <div key={project.id} role="listitem">
+                    <ProjectCard
+                      id={project.id}
+                      title={project.name}
+                      description={project.description || ''}
+                      createdAt={new Date(project.created_at).toLocaleDateString(locale, { month: 'long', year: 'numeric' })}
+                      storyCount={project.story_count}
+                      status={project.status as 'active' | 'archived'}
+                      members={project.members.map((m) => ({
+                        id: m.id,
+                        name: `User ${m.user_id.slice(0, 8)}`,
+                        role: m.role as 'owner' | 'facilitator' | 'storyteller',
+                        status: m.status as 'active' | 'pending',
+                      }))}
+                      isOwner={project.is_owner}
+                      onEnter={() => { window.location.href = withLocale(`/dashboard/projects/${project.id}`) }}
+                      onManage={() => { window.location.href = withLocale(`/dashboard/projects/${project.id}/settings`) }}
+                      onMore={() => { window.location.href = withLocale(`/dashboard/projects/${project.id}/settings`) }}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Participating Projects */}
+          <section>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-semibold text-foreground">{tDashboard('sections.projectsImIn')}</h2>
+              <span className="text-sm text-muted-foreground">
+                {tDashboard('page.participatingCount', { count: participatingProjects.length })}
+              </span>
+            </div>
+
+            {participatingProjects.length === 0 ? (
+              <EnhancedCard className="p-8 text-center" role="list" aria-label={tDashboard('sections.projectsImIn')}>
+                <div className="space-y-4" role="listitem">
+                  <div className="text-4xl mb-4">{tDashboard('page.empty.participating.emoji')}</div>
+                  <h3 className="text-lg font-semibold text-foreground">{tDashboard('page.empty.participating.title')}</h3>
+                  <p className="text-muted-foreground">{tDashboard('page.empty.participating.subtitle')}</p>
+                </div>
+              </EnhancedCard>
+            ) : (
+              <div className="grid-responsive grid grid-cols-1 md:grid-cols-2 gap-6" role="list" aria-label={tDashboard('sections.projectsImIn')}>
+                {participatingProjects.map((project) => (
+                  <div key={project.id} role="listitem">
+                    <ProjectCard
+                      id={project.id}
+                      title={project.name}
+                      description={project.description || ''}
+                      createdAt={new Date(project.created_at).toLocaleDateString(locale, { month: 'long', year: 'numeric' })}
+                      storyCount={project.story_count}
+                      status={project.status as 'active' | 'archived'}
+                      members={project.members.map((m) => ({
+                        id: m.id,
+                        name: `User ${m.user_id.slice(0, 8)}`,
+                        role: m.role as 'owner' | 'facilitator' | 'storyteller',
+                        status: m.status as 'active' | 'pending',
+                      }))}
+                      isOwner={project.is_owner}
+                      onEnter={() => { window.location.href = withLocale(`/dashboard/projects/${project.id}`) }}
+                      onMore={() => { window.location.href = withLocale(`/dashboard/projects/${project.id}`) }}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Quick Actions (real wired links) */}
+          <section>
+            <EnhancedCard className="bg-gradient-to-br from-primary/5 to-secondary/5 border-primary/20">
+              <EnhancedCardHeader>
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-gradient-to-br from-primary/20 to-secondary/20 rounded-lg flex items-center justify-center">
+                    <Lightbulb className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <EnhancedCardTitle>{tDashboard('page.quickActions.title')}</EnhancedCardTitle>
+                    <p className="text-sm text-muted-foreground">{tDashboard('page.quickActions.subtitle')}</p>
+                  </div>
+                </div>
+              </EnhancedCardHeader>
+              <EnhancedCardContent>
+                <div className="flex flex-wrap gap-3">
+                  <EnhancedButton asChild variant="default" size="sm">
+                    <Link
+                      href={withLocale(focus.primaryHref)}
+                      onClick={() =>
+                        trackFunnelEvent('recording_started', {
+                          locale,
+                          source: 'dashboard_quick_actions',
+                        })
+                      }
+                    >
+                      {tDashboard('page.quickActions.recordStory')}
+                    </Link>
+                  </EnhancedButton>
+                  <EnhancedButton asChild variant="outline" size="sm">
+                    <Link href={withLocale(focus.secondaryHref)}>
+                      {focus.kind === 'first_story'
+                        ? zh ? '申请免费试点' : 'Apply for Pilot'
+                        : tDashboard('page.quickActions.reviewPending')}
+                    </Link>
+                  </EnhancedButton>
+                </div>
+              </EnhancedCardContent>
+            </EnhancedCard>
+          </section>
+
+          <div className="grid-responsive" aria-hidden="true" />
         </div>
       </main>
     </div>
