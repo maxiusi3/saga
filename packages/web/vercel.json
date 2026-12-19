@@ -3,6 +3,9 @@
   "outputDirectory": ".next",
   "installCommand": "cd ../.. && npm ci",
   "framework": "nextjs",
+  "git": {
+    "deploymentEnabled": false
+  },
   "crons": [
     {
       "path": "/api/admin/cleanup-invitations",

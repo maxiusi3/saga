@@ -56,6 +56,8 @@ The project config in `packages/web/vercel.json` expects:
 
 The Vercel cron job calls `/api/admin/cleanup-invitations` every day at 09:00 UTC.
 
+`packages/web/vercel.json` also sets `"git": { "deploymentEnabled": false }` so Vercel's GitHub App does not auto-deploy pushes independently; GitHub Actions (`deploy.yml`) is the sole deployment controller, guaranteeing Supabase migrations run before production Vercel deploys.
+
 ## Vercel Environment Variables
 
 Configure these for Production. Add Preview equivalents when preview deploys need real integrations.
@@ -140,7 +142,7 @@ Add preview URL patterns only if preview deployments need OAuth or magic-link te
 
 ## Production Health & Keep-Alive
 
-`GET /api/health` performs a bounded (3-second timeout) read-only head-count probe against `public.waitlist_signups` when Supabase server credentials are configured (returning `200` with `status: "ok"` / `checks.database: "ok"`, or `503` with `status: "degraded"` / `checks.database: "unreachable"`). `HEAD /api/health` stays DB-free for client connectivity probes. Set `SKIP_HEALTH_DB_PROBE=true` only for offline local smoke tests.
+`GET /api/health` performs a bounded (5-second timeout) read-only head-count probe against `public.waitlist_signups` when Supabase server credentials are configured (returning `200` with `status: "ok"` / `checks.database: "ok"`, or `503` with `status: "degraded"` / `checks.database: "unreachable"`). `HEAD /api/health` stays DB-free for client connectivity probes. Set `SKIP_HEALTH_DB_PROBE=true` only for offline local smoke tests.
 
 `.github/workflows/health-keepalive.yml` runs daily at `04:00 UTC` (and supports manual `workflow_dispatch`). It executes `scripts/smoke-check-production.mjs` against `vars.PRODUCTION_PUBLIC_URL` (default `https://yoursaga.de5.net`), which keeps free-tier Supabase active and alerts via GitHub Actions failure notifications if the site or database degrades.
 

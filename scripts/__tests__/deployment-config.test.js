@@ -57,8 +57,8 @@ test('GitHub Actions separates CI, Vercel preview, Supabase production, and Verc
 
   const ci = job('ci')
   assert.equal(ci['runs-on'], 'ubuntu-latest')
-  assert.ok(stepUses(ci, 'actions/checkout@v4'))
-  assert.ok(stepUses(ci, 'actions/setup-node@v4'))
+  assert.ok(stepUses(ci, 'actions/checkout@v7'))
+  assert.ok(stepUses(ci, 'actions/setup-node@v7'))
   assert.ok(stepRuns(ci, 'npm ci'))
   assert.ok(stepRuns(ci, 'npm run test:infra'))
   assert.ok(stepRuns(ci, 'npm run type-check'))
@@ -111,6 +111,25 @@ test('GitHub Actions schedules daily production health check and Supabase keep-a
   assert.ok(stepRuns(jobConfig, 'smoke-check-production.mjs'))
 })
 
+test('GitHub Actions workflows do not reference deprecated Node 20 action majors', () => {
+  const workflowsDir = path.join(rootDir, '.github/workflows')
+  const files = fs.readdirSync(workflowsDir).filter((file) => /\.ya?ml$/.test(file))
+  const deprecatedRefs = [
+    'actions/checkout@v4',
+    'actions/setup-node@v4',
+    'actions/github-script@v7',
+  ]
+  for (const file of files) {
+    const content = read(`.github/workflows/${file}`)
+    for (const ref of deprecatedRefs) {
+      assert.ok(
+        !content.includes(ref),
+        `${file} must not reference deprecated Node 20 action ${ref}`,
+      )
+    }
+  }
+})
+
 test('Vercel project config builds the web workspace from the monorepo root and defines cron jobs', () => {
   const config = readJson('packages/web/vercel.json')
 
@@ -118,6 +137,7 @@ test('Vercel project config builds the web workspace from the monorepo root and 
   assert.equal(config.installCommand, 'cd ../.. && npm ci')
   assert.equal(config.buildCommand, 'cd ../.. && npm run build:vercel')
   assert.equal(config.outputDirectory, '.next')
+  assert.deepEqual(config.git, { deploymentEnabled: false })
   assert.ok(Array.isArray(config.crons), 'expected crons array')
   assert.deepEqual(config.crons, [
     {

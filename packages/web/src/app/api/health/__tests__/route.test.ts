@@ -97,7 +97,7 @@ describe('/api/health', () => {
     mockHeadCountQuery(new Promise(() => {}))
 
     const pending = GET()
-    jest.advanceTimersByTime(3000)
+    jest.advanceTimersByTime(5000)
     const response = await pending
     const body = await response.json()
 

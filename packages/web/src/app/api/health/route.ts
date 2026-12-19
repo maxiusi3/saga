@@ -4,7 +4,7 @@ import { getSupabaseAdmin } from '@/lib/supabase'
 
 export const dynamic = 'force-dynamic'
 
-const HEALTH_DB_TIMEOUT_MS = 3000
+const HEALTH_DB_TIMEOUT_MS = 5000
 const PLACEHOLDER_TOKENS = ['your_', '_here', 'placeholder']
 
 type DatabaseHealthStatus = 'ok' | 'unconfigured' | 'unreachable'
