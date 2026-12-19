@@ -89,6 +89,40 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
 
+      - name: Verify preview Supabase isolation
+        env:
+          PROD_SUPABASE_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          REQUIRE_ISOLATED_PREVIEW_DB: ${{ vars.REQUIRE_ISOLATED_PREVIEW_DB }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const envPath = ".vercel/.env.preview.local";
+            const prodRef = (process.env.PROD_SUPABASE_REF || "").trim().toLowerCase();
+            const requireIsolated = process.env.REQUIRE_ISOLATED_PREVIEW_DB === "true";
+            if (!fs.existsSync(envPath) || !prodRef) {
+              console.log("Preview Supabase isolation check skipped (env file or PROD_SUPABASE_REF unavailable).");
+              process.exit(0);
+            }
+            const content = fs.readFileSync(envPath, "utf8");
+            const match = content.match(/^NEXT_PUBLIC_SUPABASE_URL=(.+)$/m);
+            const rawUrl = match ? match[1].trim().replace(/^["\x27]|["\x27]$/g, "") : "";
+            let previewRef = "";
+            try {
+              const host = new URL(rawUrl).hostname;
+              const hostMatch = host.match(/^([a-z0-9-]+)\.supabase\.co$/i);
+              previewRef = hostMatch ? hostMatch[1].toLowerCase() : "";
+            } catch {}
+            if (previewRef && previewRef === prodRef) {
+              if (requireIsolated) {
+                console.error("::error::Preview Vercel environment points to the production Supabase project. Configure an isolated Preview Supabase project.");
+                process.exit(1);
+              }
+              console.warn("::warning::Preview Vercel environment currently shares the production Supabase project. Configure a dedicated Preview Supabase project and set repository variable REQUIRE_ISOLATED_PREVIEW_DB=true to enforce hard blocking.");
+            } else {
+              console.log("Preview Supabase isolation check passed.");
+            }
+          '
+
       - name: Deploy Vercel preview
         id: deploy
         run: |

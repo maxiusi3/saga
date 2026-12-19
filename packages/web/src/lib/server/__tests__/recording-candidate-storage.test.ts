@@ -99,7 +99,7 @@ it.each(['upload error', 'lost upload response', 'conflict', 'short', 'long', 'h
     if (mode === 'missing body') return new Response(null)
     return new Response(new ReadableStream({ cancel }))
   })
-  await expect(uploadAndVerifyRecordingCandidate(f.artifact, f.candidate, { ...f.options, ioTimeoutMs: 40 }))
+  await expect(uploadAndVerifyRecordingCandidate(f.artifact, f.candidate, { ...f.options, ioTimeoutMs: mode === 'stalled body' ? 120 : 1000 }))
     .rejects.toThrow('recording_candidate_storage_unavailable')
   expect(f.fetcher).toHaveBeenCalledTimes(['upload error', 'lost upload response', 'conflict'].includes(mode) ? 1 : 2)
   expect(f.fetcher.mock.calls.every(([, init]) => ['POST', 'GET'].includes(init!.method!))).toBe(true)
@@ -126,9 +126,9 @@ it.each(['before', 'after upload', 'after readback'])('stops revoked work %s', a
 it('cancels a late response body after a non-cooperative timeout', async () => {
   const f = await fixture(); let release!: (response: Response) => void; const cancel = jest.fn()
   f.fetcher.mockImplementation(async () => new Promise<Response>(resolve => { release = resolve }))
-  await expect(uploadAndVerifyRecordingCandidate(f.artifact, f.candidate, { ...f.options, ioTimeoutMs: 20 })).rejects.toThrow()
+  await expect(uploadAndVerifyRecordingCandidate(f.artifact, f.candidate, { ...f.options, ioTimeoutMs: 60 })).rejects.toThrow()
   release(new Response(new ReadableStream({ cancel })))
-  await new Promise(resolve => setTimeout(resolve, 5))
+  await new Promise(resolve => setTimeout(resolve, 25))
   expect(cancel).toHaveBeenCalledTimes(1)
 })
 

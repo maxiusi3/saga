@@ -1,0 +1,25 @@
+name: Production Health & Supabase Keepalive
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health-keepalive:
+    name: Production Smoke & Keepalive
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify production site and keep Supabase active
+        run: node scripts/smoke-check-production.mjs "${{ vars.PRODUCTION_PUBLIC_URL || 'https://yoursaga.de5.net' }}"

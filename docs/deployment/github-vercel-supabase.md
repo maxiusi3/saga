@@ -138,6 +138,21 @@ https://yoursaga.de5.net/pt/auth/callback
 
 Add preview URL patterns only if preview deployments need OAuth or magic-link testing.
 
+## Production Health & Keep-Alive
+
+`GET /api/health` performs a bounded (3-second timeout) read-only head-count probe against `public.waitlist_signups` when Supabase server credentials are configured (returning `200` with `status: "ok"` / `checks.database: "ok"`, or `503` with `status: "degraded"` / `checks.database: "unreachable"`). `HEAD /api/health` stays DB-free for client connectivity probes. Set `SKIP_HEALTH_DB_PROBE=true` only for offline local smoke tests.
+
+`.github/workflows/health-keepalive.yml` runs daily at `04:00 UTC` (and supports manual `workflow_dispatch`). It executes `scripts/smoke-check-production.mjs` against `vars.PRODUCTION_PUBLIC_URL` (default `https://yoursaga.de5.net`), which keeps free-tier Supabase active and alerts via GitHub Actions failure notifications if the site or database degrades.
+
+## Preview Supabase Isolation
+
+Preview deployments must not write to the production Supabase project:
+
+1. Create a dedicated Preview Supabase project in the Supabase Dashboard.
+2. In Vercel (`Settings > Environment Variables`), scope the Preview values for `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to **Preview** only (do not share **All Environments** with Production).
+3. Set `SUPABASE_PRODUCTION_PROJECT_REF` (or `PRODUCTION_SUPABASE_URL`) on Vercel Preview so `/api/health` and `validateConfig()` can report `checks.previewIsolation` (`isolated`, `shared_with_production`, or `unverified`).
+4. In GitHub repository variables (`Settings > Secrets and variables > Actions > Variables`), set `REQUIRE_ISOLATED_PREVIEW_DB=true`. The `vercel-preview` job warns by default and hard-fails the preview deploy once that variable is enabled and Preview still points to the production Supabase ref.
+
 ## Verification
 
 Before pushing infrastructure changes:

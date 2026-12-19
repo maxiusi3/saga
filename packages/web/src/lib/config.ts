@@ -18,6 +18,50 @@ export function normalizeOriginUrl(raw?: string | null): string | null {
   }
 }
 
+export type PreviewDatabaseIsolationStatus =
+  | 'not_applicable'
+  | 'isolated'
+  | 'shared_with_production'
+  | 'unverified'
+
+export function extractSupabaseProjectRef(rawUrl?: string | null): string | null {
+  if (!rawUrl) return null
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return null
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+    const match = parsed.hostname.match(/^([a-z0-9-]+)\.supabase\.co$/i)
+    return match ? match[1].toLowerCase() : null
+  } catch {
+    return null
+  }
+}
+
+export function assessPreviewDatabaseIsolation(
+  env: NodeJS.ProcessEnv = process.env,
+): {
+  status: PreviewDatabaseIsolationStatus
+  previewRef: string | null
+  productionRef: string | null
+} {
+  if (env.VERCEL_ENV !== 'preview') {
+    return { status: 'not_applicable', previewRef: null, productionRef: null }
+  }
+  const previewRef = extractSupabaseProjectRef(env.NEXT_PUBLIC_SUPABASE_URL)
+  const productionRef =
+    (env.SUPABASE_PRODUCTION_PROJECT_REF?.trim().toLowerCase() || null) ??
+    extractSupabaseProjectRef(env.PRODUCTION_SUPABASE_URL)
+
+  if (!previewRef || !productionRef) {
+    return { status: 'unverified', previewRef, productionRef }
+  }
+  if (previewRef === productionRef) {
+    return { status: 'shared_with_production', previewRef, productionRef }
+  }
+  return { status: 'isolated', previewRef, productionRef }
+}
+
 // 获取当前环境的基础URL
 export function getBaseUrl(): string {
   // 在服务器端
@@ -178,6 +222,17 @@ export function validateConfig(): ConfigValidationResult {
     if (!process.env.NEXT_PUBLIC_ANALYTICS_ID) {
       warnings.push('NEXT_PUBLIC_ANALYTICS_ID not configured for production analytics')
     }
+  }
+
+  const previewIsolation = assessPreviewDatabaseIsolation(process.env)
+  if (previewIsolation.status === 'shared_with_production') {
+    warnings.push(
+      'Preview deployment shares the production Supabase project; configure an isolated Preview Supabase project',
+    )
+  } else if (previewIsolation.status === 'unverified') {
+    warnings.push(
+      'Preview deployment Supabase isolation is unverified (set SUPABASE_PRODUCTION_PROJECT_REF or PRODUCTION_SUPABASE_URL)',
+    )
   }
 
   return {

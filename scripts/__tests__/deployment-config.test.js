@@ -69,6 +69,7 @@ test('GitHub Actions separates CI, Vercel preview, Supabase production, and Verc
   assert.equal(preview.needs, 'ci')
   assert.match(String(preview.if), /pull_request/)
   assert.ok(stepRuns(preview, 'vercel pull --yes --environment=preview'))
+  assert.ok(stepRuns(preview, 'REQUIRE_ISOLATED_PREVIEW_DB'))
   assert.ok(stepRuns(preview, 'vercel deploy --yes'))
   for (const step of [
     ...stepsMatching(preview, 'vercel pull --yes --environment=preview'),
@@ -95,6 +96,19 @@ test('GitHub Actions separates CI, Vercel preview, Supabase production, and Verc
     assert.notEqual(step['working-directory'], 'packages/web')
   }
   assert.ok(stepRuns(production, 'smoke-check-production.mjs'))
+})
+
+test('GitHub Actions schedules daily production health check and Supabase keep-alive', () => {
+  const keepalive = yaml.load(read('.github/workflows/health-keepalive.yml'))
+  assert.ok(Array.isArray(keepalive.on?.schedule), 'expected schedule array in health-keepalive.yml')
+  assert.ok(
+    keepalive.on.schedule.some((entry) => typeof entry.cron === 'string' && entry.cron.trim().length > 0),
+    'expected non-empty cron schedule in health-keepalive.yml',
+  )
+  assert.ok('workflow_dispatch' in (keepalive.on || {}), 'expected workflow_dispatch trigger')
+  const jobConfig = keepalive.jobs?.['health-keepalive']
+  assert.ok(jobConfig, 'expected health-keepalive job')
+  assert.ok(stepRuns(jobConfig, 'smoke-check-production.mjs'))
 })
 
 test('Vercel project config builds the web workspace from the monorepo root and defines cron jobs', () => {
