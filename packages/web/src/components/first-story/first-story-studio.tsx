@@ -10,7 +10,9 @@ import {
   Download,
   Loader2,
   Mic,
+  Printer,
   RefreshCw,
+  Share2,
   Sparkles,
   Square,
   Type,
@@ -18,6 +20,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { PilotWaitlistForm } from '@/components/home/pilot-waitlist-form'
+import { LiveAudioMeter } from '@/components/first-story/LiveAudioMeter'
 import {
   FIRST_STORY_SAMPLES,
   STORYTELLER_RELATIONS,
@@ -25,11 +28,18 @@ import {
   isChineseLocale,
   type StorytellerRelationId,
 } from '@/lib/first-story-samples'
+import {
+  buildStandaloneKeepsakeHtml,
+  formatFamilyShareMessage,
+  triggerTextFileDownload,
+  type KeepsakeChapterInput,
+} from '@/lib/keepsake-export'
 import { trackFunnelEvent } from '@/lib/analytics'
 
 const MAX_SECONDS = 60
 
 interface GeneratedPreview {
+  id: string
   transcript: string
   title: string
   summary: string
@@ -38,6 +48,9 @@ interface GeneratedPreview {
   mode: 'ai' | 'fallback'
   audioUrl?: string | null
   usedSample?: boolean
+  promptUsed: string
+  relation: StorytellerRelationId
+  createdAt: string
 }
 
 export function FirstStoryStudio() {
@@ -51,12 +64,21 @@ export function FirstStoryStudio() {
   const [inputMode, setInputMode] = useState<'voice' | 'text'>('voice')
   const [typedText, setTypedText] = useState('')
   const [recording, setRecording] = useState(false)
+  const [activeStream, setActiveStream] = useState<MediaStream | null>(null)
   const [elapsedSec, setElapsedSec] = useState(0)
   const [localAudioUrl, setLocalAudioUrl] = useState<string | null>(null)
   const [processing, setProcessing] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [result, setResult] = useState<GeneratedPreview | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [sessionStories, setSessionStories] = useState<GeneratedPreview[]>([])
+  const [activeStoryId, setActiveStoryId] = useState<string | null>(null)
+  const [showComposer, setShowComposer] = useState(true)
+  const [copiedMode, setCopiedMode] = useState<'none' | 'text' | 'chat'>('none')
+
+  const result = showComposer
+    ? null
+    : sessionStories.find((story) => story.id === activeStoryId) ??
+      sessionStories[sessionStories.length - 1] ??
+      null
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
@@ -89,6 +111,7 @@ export function FirstStoryStudio() {
     }
     streamRef.current?.getTracks().forEach((track) => track.stop())
     streamRef.current = null
+    setActiveStream(null)
   }
 
   const submitPreview = async (
@@ -116,7 +139,8 @@ export function FirstStoryStudio() {
         return
       }
       if (!mountedRef.current) return
-      setResult({
+      const newStory: GeneratedPreview = {
+        id: `session-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         transcript: json.transcript,
         title: json.title,
         summary: json.summary,
@@ -125,7 +149,13 @@ export function FirstStoryStudio() {
         mode: json.mode === 'ai' ? 'ai' : 'fallback',
         audioUrl: audioPreviewUrl,
         usedSample,
-      })
+        promptUsed: activePrompt,
+        relation,
+        createdAt: new Date().toISOString(),
+      }
+      setSessionStories((prev) => [...prev, newStory])
+      setActiveStoryId(newStory.id)
+      setShowComposer(false)
       trackFunnelEvent('first_story_generated', {
         locale,
         relation,
@@ -167,6 +197,7 @@ export function FirstStoryStudio() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       streamRef.current = stream
+      setActiveStream(stream)
       chunksRef.current = []
       const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
       const mimeType = preferredTypes.find((type) => MediaRecorder.isTypeSupported?.(type))
@@ -263,12 +294,38 @@ export function FirstStoryStudio() {
     return lines.join('\n')
   }
 
+  const toKeepsakeChapter = (story: GeneratedPreview): KeepsakeChapterInput => ({
+    id: story.id,
+    title: story.title,
+    summary: story.summary,
+    transcript: story.transcript,
+    comfortNote: story.comfortNote || null,
+    prompt: story.promptUsed,
+    storytellerLabel:
+      STORYTELLER_RELATIONS.find((item) => item.id === story.relation)?.label[langKey] ?? undefined,
+    createdAt: story.createdAt,
+    followUpQuestions: story.followUpQuestions,
+  })
+
   const handleCopy = async () => {
     if (!result) return
     try {
       await navigator.clipboard.writeText(formatOutputText(result))
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      setCopiedMode('text')
+      setTimeout(() => setCopiedMode('none'), 2000)
+    } catch {
+      setError(zh ? '复制失败，请手动选中文本复制。' : 'Copy failed; please select the text manually.')
+    }
+  }
+
+  const handleCopyForFamilyChat = async () => {
+    if (!result) return
+    const shareUrl = typeof window !== 'undefined' ? window.location.href : undefined
+    const message = formatFamilyShareMessage(toKeepsakeChapter(result), locale, shareUrl)
+    try {
+      await navigator.clipboard.writeText(message)
+      setCopiedMode('chat')
+      setTimeout(() => setCopiedMode('none'), 2200)
     } catch {
       setError(zh ? '复制失败，请手动选中文本复制。' : 'Copy failed; please select the text manually.')
     }
@@ -276,18 +333,34 @@ export function FirstStoryStudio() {
 
   const handleDownload = () => {
     if (!result) return
-    const blob = new Blob([formatOutputText(result)], { type: 'text/plain;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `saga-first-story.txt`
-    link.click()
-    URL.revokeObjectURL(url)
+    triggerTextFileDownload('saga-first-story.txt', formatOutputText(result), 'text/plain;charset=utf-8')
+  }
+
+  const handleDownloadKeepsakeHtml = () => {
+    const storiesToExport = sessionStories.length > 0 ? sessionStories : result ? [result] : []
+    if (storiesToExport.length === 0) return
+    const relationLabel =
+      STORYTELLER_RELATIONS.find((item) => item.id === storiesToExport[0].relation)?.label[langKey] ??
+      (zh ? '家人' : 'Family')
+    const html = buildStandaloneKeepsakeHtml({
+      bookTitle: zh ? `${relationLabel}的声音故事纪念册` : `${relationLabel}'s Story Keepsake`,
+      subtitle:
+        storiesToExport.length > 1
+          ? zh
+            ? `本次会话共整理 ${storiesToExport.length} 段家族记忆`
+            : `${storiesToExport.length} family memories captured in this session`
+          : zh
+            ? '一段可离线珍藏与打印的口述故事'
+            : 'A spoken family memory ready to save or print',
+      locale,
+      chapters: storiesToExport.map(toKeepsakeChapter),
+    })
+    triggerTextFileDownload('saga-family-keepsake.html', html, 'text/html;charset=utf-8')
   }
 
   const handleFollowUpClick = (question: string) => {
     setCustomPrompt(question)
-    setResult(null)
+    setShowComposer(true)
     setTypedText('')
     setElapsedSec(0)
     setError(null)
@@ -298,7 +371,7 @@ export function FirstStoryStudio() {
 
   return (
     <div className="min-h-screen bg-[#F8F5EE] text-stone-900">
-      <header className="border-b border-stone-200 bg-white/90 backdrop-blur-sm">
+      <header className="no-print border-b border-stone-200 bg-white/90 backdrop-blur-sm">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
           <Link href={`/${locale}`} className="inline-flex items-center gap-2 text-sm font-medium text-stone-700 hover:text-[#2D5A3D]">
             <ArrowLeft className="h-4 w-4" />
@@ -315,11 +388,11 @@ export function FirstStoryStudio() {
       </header>
 
       <main className="mx-auto max-w-3xl px-6 py-10 space-y-8">
-        <div className="text-center space-y-3">
+        <div className="no-print text-center space-y-3">
           <p className="text-xs uppercase tracking-[0.25em] text-[#2D5A3D] font-semibold">
             {zh ? '无需登录 · 无需付费 · 10 分钟拿到第一份成果' : 'No login · No purchase · Real output in minutes'}
           </p>
-          <h1 className="text-3xl sm:text-4xl font-bold text-[#2D5A3D]">
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#2D5A3D]">
             {zh ? '先体验一次完整的家族故事整理' : 'Hear & Read Your First Family Story'}
           </h1>
           <p className="text-stone-600 max-w-2xl mx-auto">
@@ -329,8 +402,65 @@ export function FirstStoryStudio() {
           </p>
         </div>
 
+        {/* Session Keepsake Strip (when 1+ stories have been captured in this session) */}
+        {sessionStories.length > 0 && (
+          <div
+            aria-label={zh ? '本次会话纪念册' : 'Your session keepsake'}
+            className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sage-200 bg-white px-5 py-3.5 shadow-sm"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-sage-700">
+                {zh
+                  ? `本次纪念册（${sessionStories.length} 篇）`
+                  : `Your session keepsake (${sessionStories.length} ${sessionStories.length === 1 ? 'story' : 'stories'})`}
+              </span>
+              {sessionStories.map((story, idx) => {
+                const isActive = !showComposer && (activeStoryId === story.id || (!activeStoryId && idx === sessionStories.length - 1))
+                return (
+                  <button
+                    key={story.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveStoryId(story.id)
+                      setShowComposer(false)
+                      setError(null)
+                    }}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                      isActive
+                        ? 'bg-sage-600 text-white'
+                        : 'bg-sage-50 text-sage-700 hover:bg-sage-100'
+                    }`}
+                  >
+                    {idx + 1}. {story.title.length > 18 ? `${story.title.slice(0, 18)}…` : story.title}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={handleDownloadKeepsakeHtml}>
+                <Download className="mr-1.5 h-3.5 w-3.5" />
+                {zh ? '打包纪念册 (.html)' : 'Export Keepsake (.html)'}
+              </Button>
+              {!showComposer && (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="bg-sage-600 hover:bg-sage-700 text-white"
+                  onClick={() => {
+                    setShowComposer(true)
+                    setError(null)
+                  }}
+                >
+                  <Mic className="mr-1.5 h-3.5 w-3.5" />
+                  {zh ? '再录一段' : 'Add another'}
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Step 1: Choose storyteller & starter question */}
-        <Card className="p-6 space-y-5 border-stone-200 bg-white shadow-sm">
+        <Card className="no-print p-6 space-y-5 border-stone-200 bg-white shadow-sm">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-stone-900">
               {zh ? '1. 你想先记录谁的故事？' : '1. Who would you like to capture first?'}
@@ -419,6 +549,7 @@ export function FirstStoryStudio() {
                 <div className="text-3xl font-mono font-semibold text-[#2D5A3D]">
                   {formatTimer(elapsedSec)} <span className="text-base text-stone-400">/ 1:00</span>
                 </div>
+                <LiveAudioMeter stream={activeStream} active={recording} locale={locale} />
                 {recording ? (
                   <Button
                     type="button"
@@ -506,13 +637,13 @@ export function FirstStoryStudio() {
           </Card>
         )}
 
-        {/* Step 3: Real output card + Follow-ups + Pilot form */}
+        {/* Step 3: Editorial Keepsake Card + Follow-ups + Pilot form */}
         {result && (
           <div className="space-y-6">
-            <Card className="p-6 sm:p-8 space-y-5 border-[#2D5A3D]/25 bg-white shadow-md">
+            <Card className="memoir-story-block p-6 sm:p-9 space-y-6 border-sage-200 border-t-4 border-t-sage-600 bg-white shadow-md">
               <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="space-y-1">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#2D5A3D]">
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-sage-600">
                     {result.usedSample
                       ? zh ? '示例故事整理结果' : 'Sample story preview'
                       : zh ? '你的首段故事结果' : 'Your first story result'}
@@ -521,14 +652,28 @@ export function FirstStoryStudio() {
                       ? zh ? 'AI 实时生成' : 'AI generated'
                       : zh ? '内置模板整理' : 'Structured template'}
                   </p>
-                  <h2 className="text-2xl sm:text-3xl font-bold text-stone-900">{result.title}</h2>
+                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 leading-tight">{result.title}</h2>
                 </div>
-                <div className="flex gap-2">
-                  <Button type="button" variant="outline" size="sm" onClick={() => void handleCopy()}>
-                    <Copy className="mr-1.5 h-4 w-4" />
-                    {copied ? (zh ? '已复制' : 'Copied') : (zh ? '复制文字' : 'Copy')}
+                <div className="no-print flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => void handleCopyForFamilyChat()}>
+                    <Share2 className="mr-1.5 h-4 w-4" />
+                    {copiedMode === 'chat'
+                      ? zh ? '已复制群消息' : 'Copied for chat'
+                      : zh ? '复制到家庭群' : 'Copy for Family Chat'}
                   </Button>
-                  <Button type="button" variant="outline" size="sm" onClick={handleDownload}>
+                  <Button type="button" variant="outline" size="sm" onClick={handleDownloadKeepsakeHtml}>
+                    <Download className="mr-1.5 h-4 w-4" />
+                    {zh ? '下载纪念册 (.html)' : 'Download Keepsake (.html)'}
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => window.print()}>
+                    <Printer className="mr-1.5 h-4 w-4" />
+                    {zh ? '打印 / PDF' : 'Print / Save PDF'}
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => void handleCopy()}>
+                    <Copy className="mr-1.5 h-4 w-4" />
+                    {copiedMode === 'text' ? (zh ? '已复制' : 'Copied') : (zh ? '复制文字' : 'Copy')}
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={handleDownload}>
                     <Download className="mr-1.5 h-4 w-4" />
                     {zh ? '下载 .txt' : 'Download .txt'}
                   </Button>
@@ -536,27 +681,27 @@ export function FirstStoryStudio() {
               </div>
 
               {result.audioUrl && (
-                <audio controls src={result.audioUrl} className="w-full" />
+                <audio controls src={result.audioUrl} className="no-print w-full" />
               )}
 
-              <div className="space-y-2">
-                <h3 className="text-sm font-semibold text-stone-700">{zh ? '整理摘要' : 'Summary'}</h3>
+              <div className="space-y-2 rounded-xl bg-parchment-100 border-l-4 border-sage-600 p-5">
+                <h3 className="text-sm font-semibold text-sage-700">{zh ? '整理摘要' : 'Summary'}</h3>
                 <p className="text-base leading-relaxed text-stone-800">{result.summary}</p>
               </div>
 
               {result.comfortNote && (
-                <div className="rounded-xl bg-[#F5F1E8] p-4 text-sm leading-relaxed text-stone-700">
+                <blockquote className="rounded-xl border-l-4 border-amber-500 bg-amber-50/60 p-4 font-serif text-base italic leading-relaxed text-stone-700">
                   {result.comfortNote}
-                </div>
+                </blockquote>
               )}
 
-              <div className="space-y-2 border-t border-stone-200 pt-4">
+              <div className="space-y-2 border-t border-stone-200 pt-5">
                 <h3 className="text-sm font-semibold text-stone-700">{zh ? '原始转录' : 'Transcript'}</h3>
                 <p className="text-sm leading-relaxed text-stone-600 whitespace-pre-wrap">{result.transcript}</p>
               </div>
 
               {result.followUpQuestions.length > 0 && (
-                <div className="space-y-3 border-t border-stone-200 pt-4">
+                <div className="no-print space-y-3 border-t border-stone-200 pt-5">
                   <h3 className="text-sm font-semibold text-[#2D5A3D]">
                     {zh ? '点击任意追问，立刻录第二段故事：' : 'Click a follow-up to record a second story:'}
                   </h3>
@@ -575,13 +720,13 @@ export function FirstStoryStudio() {
                 </div>
               )}
 
-              <div className="pt-2">
+              <div className="no-print pt-2">
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   onClick={() => {
-                    setResult(null)
+                    setShowComposer(true)
                     setError(null)
                   }}
                 >
@@ -591,7 +736,7 @@ export function FirstStoryStudio() {
             </Card>
 
             {/* Step 4: Low-friction pilot signup after seeing value */}
-            <Card className="p-6 sm:p-8 space-y-4 border-stone-200 bg-white shadow-sm">
+            <Card className="no-print p-6 sm:p-8 space-y-4 border-stone-200 bg-white shadow-sm">
               <div className="space-y-1">
                 <h3 className="text-xl font-bold text-[#2D5A3D]">
                   {zh ? '觉得这种效果适合父母？' : 'Like how this turned out?'}

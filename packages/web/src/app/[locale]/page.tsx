@@ -15,12 +15,16 @@ import {
 import { Button } from '@/components/ui/button'
 import LocaleSwitcher from '@/components/i18n/LocaleSwitcher'
 import { PilotWaitlistForm } from '@/components/home/pilot-waitlist-form'
+import { FIRST_STORY_SAMPLES, isChineseLocale } from '@/lib/first-story-samples'
 import { trackFunnelEvent } from '@/lib/analytics'
 
 export default function HomePage() {
   const t = useTranslations('pages.home')
   const router = useRouter()
   const locale = useLocale()
+  const zh = isChineseLocale(locale)
+  const langKey = zh ? 'zh-CN' : 'en'
+  const sample = FIRST_STORY_SAMPLES[0]
 
   const renderWithBreaks = (text: string) => {
     const parts = text.split('\n')
@@ -105,7 +109,7 @@ export default function HomePage() {
           <p className="text-xs md:text-sm uppercase tracking-[0.28em] text-[#F59E0B] font-semibold mb-6">
             {t('hero.tagline')}
           </p>
-          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-bold text-white mb-6 leading-[1.12] tracking-tight">
+          <h1 className="font-serif text-4xl sm:text-6xl lg:text-7xl font-bold text-white mb-6 leading-[1.14] tracking-tight">
             {renderWithBreaks(t('hero.title'))}
           </h1>
           <p className="text-lg md:text-xl text-white/90 mb-10 max-w-2xl mx-auto leading-relaxed">
@@ -149,7 +153,7 @@ export default function HomePage() {
             <p className="text-xs md:text-sm uppercase tracking-[0.28em] text-[#2D5A3D]/80 font-semibold mb-4">
               {t('whatYouGet.tagline')}
             </p>
-            <h2 className="text-3xl md:text-5xl font-bold mb-5 tracking-tight text-[#2D5A3D]">
+            <h2 className="font-serif text-3xl md:text-5xl font-bold mb-5 tracking-tight text-[#2D5A3D]">
               {renderWithBreaks(t('whatYouGet.title'))}
             </h2>
             <p className="text-lg text-stone-600 leading-relaxed">
@@ -194,6 +198,78 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Honestly Labeled Sample Keepsake Preview */}
+      <section className="py-20 px-6 bg-parchment-50 border-y border-stone-200/80">
+        <div className="max-w-5xl mx-auto space-y-8">
+          <div className="text-center max-w-2xl mx-auto space-y-3">
+            <span className="inline-block rounded-full bg-sage-100 px-3.5 py-1 text-xs font-semibold text-sage-700">
+              {zh ? '示例整理效果预览（内置示例）' : 'Sample Output Preview (Built-in Sample)'}
+            </span>
+            <h2 className="font-serif text-3xl md:text-4xl font-bold text-sage-700 tracking-tight">
+              {zh ? '一段 60 秒口述，如何变成可珍藏的一页故事' : 'See How One Short Voice Note Becomes a Keepsake Page'}
+            </h2>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-6 items-stretch">
+            <div className="rounded-2xl border border-stone-200 bg-white p-7 space-y-4 flex flex-col justify-between">
+              <div className="space-y-3">
+                <p className="text-xs font-semibold text-stone-500">
+                  {zh ? '输入 · 原始口述片段（示例）' : 'Input · Spoken snippet (sample)'}
+                </p>
+                <p className="text-sm font-medium text-sage-700 bg-sage-50 rounded-xl px-4 py-3">
+                  {sample.prompt[langKey]}
+                </p>
+                <p className="text-sm leading-relaxed text-stone-700 whitespace-pre-wrap">
+                  &ldquo;{sample.transcript[langKey]}&rdquo;
+                </p>
+              </div>
+              <p className="text-xs text-stone-500 pt-3 border-t border-stone-100">
+                {zh ? '原始声音与逐字稿始终独立保留。' : 'Original voice and verbatim transcript stay preserved separately.'}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-sage-200 border-t-4 border-t-sage-600 bg-white p-7 shadow-sm space-y-4 flex flex-col justify-between">
+              <div className="space-y-4">
+                <p className="text-xs font-semibold text-sage-600">
+                  {zh ? '输出 · 整理后的故事纪念页' : 'Output · Structured keepsake page'}
+                </p>
+                <h3 className="font-serif text-2xl font-bold text-stone-900 leading-snug">
+                  {sample.fallback[langKey].title}
+                </h3>
+                <p className="text-sm leading-relaxed text-stone-700 bg-parchment-100 rounded-xl p-4 border-l-4 border-sage-600">
+                  {sample.fallback[langKey].summary}
+                </p>
+                <blockquote className="font-serif italic text-sm text-stone-600 border-l-2 border-amber-500 pl-3">
+                  {sample.fallback[langKey].comfortNote}
+                </blockquote>
+                <div className="space-y-1.5 pt-2">
+                  <p className="text-xs font-semibold text-sage-700">
+                    {zh ? '推荐下一轮追问：' : 'Suggested next questions:'}
+                  </p>
+                  <ul className="space-y-1 text-xs text-stone-600 list-disc pl-4">
+                    {sample.fallback[langKey].followUpQuestions.slice(0, 2).map((q) => (
+                      <li key={q}>{q}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+              <div className="pt-3 border-t border-stone-100">
+                <Link
+                  href={`/${locale}/first-story`}
+                  onClick={() => trackFunnelEvent('cta_clicked', { location: 'sample_preview', target: 'first_story', locale })}
+                >
+                  <Button variant="outline" className="w-full border-sage-600 text-sage-700 hover:bg-sage-50">
+                    <Mic className="mr-2 h-4 w-4" />
+                    {zh ? '用你的记忆或示例亲自试一次' : 'Try it with your own voice or a sample'}
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* How It Works */}
       <section id="how-it-works" className="py-24 px-6 bg-white">
         <div className="max-w-4xl mx-auto">
@@ -201,7 +277,7 @@ export default function HomePage() {
             <p className="text-xs md:text-sm uppercase tracking-[0.28em] text-[#2D5A3D]/80 font-semibold mb-4">
               {t('howItWorks.tagline')}
             </p>
-            <h2 className="text-3xl md:text-5xl font-bold tracking-tight leading-tight text-[#2D5A3D]">
+            <h2 className="font-serif text-3xl md:text-5xl font-bold tracking-tight leading-tight text-[#2D5A3D]">
               {renderWithBreaks(t('howItWorks.title'))}
             </h2>
           </div>
@@ -231,7 +307,7 @@ export default function HomePage() {
           <p className="text-xs md:text-sm uppercase tracking-[0.28em] text-[#F59E0B] font-semibold mb-4">
             {t('pilotForm.tagline')}
           </p>
-          <h2 className="text-3xl md:text-5xl font-bold mb-5 leading-tight tracking-tight">
+          <h2 className="font-serif text-3xl md:text-5xl font-bold mb-5 leading-tight tracking-tight">
             {t('pilotForm.title')}
           </h2>
           <p className="text-base md:text-lg mb-10 leading-relaxed text-white/90">
