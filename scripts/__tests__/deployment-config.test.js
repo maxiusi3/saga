@@ -81,7 +81,7 @@ test('GitHub Actions separates CI, Vercel preview, Supabase production, and Verc
   const database = job('supabase-production')
   assert.equal(database.needs, 'ci')
   assert.match(String(database.if), /refs\/heads\/main/)
-  assert.ok(stepUses(database, 'supabase/setup-cli@v1'))
+  assert.ok(stepUses(database, 'supabase/setup-cli@v3'))
   assert.ok(stepRuns(database, 'supabase db push --linked'))
 
   const production = job('vercel-production')
@@ -123,6 +123,7 @@ test('GitHub Actions workflows do not reference deprecated Node 20 action majors
     'actions/checkout@v4',
     'actions/setup-node@v4',
     'actions/github-script@v7',
+    'supabase/setup-cli@v1',
   ]
   for (const file of files) {
     const content = read(`.github/workflows/${file}`)
