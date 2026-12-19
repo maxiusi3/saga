@@ -96,7 +96,10 @@ function ScopedProjectRecordPage() {
       setCurrentPrompt({
         id: followupInteractionId ? `followup-${followupInteractionId}` : parentStoryId ? `parent-${parentStoryId}` : 'family-followup',
         text: requestedPrompt,
+        chapter: zh ? '家庭追问' : 'Family Follow-Up',
+        chapterNumber: 0,
         category: 'family',
+        estimatedTime: 3,
         comfortTip: zh
           ? '这是家人留下的追问，按你想起多少自然回答就好，不必完整复述。'
           : 'A family member asked this gentle follow-up—share only what comes to mind naturally.',

@@ -75,7 +75,7 @@ export function FamilyMemoirReader({
   }
 
   return (
-    <div className="min-h-screen bg-parchment-100 text-stone-900">
+    <div className="min-h-screen -mx-4 sm:-mx-6 lg:-mx-8 -my-8 print:m-0 bg-parchment-100 text-stone-900">
       {/* Sticky Reader Toolbar */}
       <div className="no-print sticky top-0 z-30 border-b border-sage-200 bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -298,7 +298,7 @@ export function FamilyMemoirReader({
           </section>
         ) : (
           /* Book Reading Mode */
-          <main className="space-y-12">
+          <div className="space-y-12">
             {book.chapters.map((chapter) => (
               <section key={chapter.id} id={chapter.id} className="memoir-chapter-card space-y-6">
                 <div className="border-b border-sage-200 pb-3">
@@ -398,7 +398,7 @@ export function FamilyMemoirReader({
                 </div>
               </section>
             ))}
-          </main>
+          </div>
         )}
       </div>
     </div>

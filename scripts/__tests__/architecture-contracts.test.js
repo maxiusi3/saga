@@ -304,3 +304,89 @@ test('locale files do not contain fabricated statistics, testimonials, or unfulf
     }
   }
 })
+
+test('web app and components contain no raw dangerouslySetInnerHTML or innerHTML assignments outside chart.tsx', () => {
+  const ALLOWLISTED_HTML_FILES = new Set([
+    'packages/web/src/components/ui/chart.tsx',
+  ])
+  const uiFiles = [
+    ...walkFiles(
+      path.join(rootDir, 'packages/web/src/app'),
+      (f) => /\.(ts|tsx)$/.test(f) && !f.includes('__tests__') && !f.endsWith('.test.ts') && !f.endsWith('.test.tsx'),
+    ),
+    ...walkFiles(
+      path.join(rootDir, 'packages/web/src/components'),
+      (f) => /\.(ts|tsx)$/.test(f) && !f.includes('__tests__') && !f.endsWith('.test.ts') && !f.endsWith('.test.tsx'),
+    ),
+  ]
+
+  for (const file of uiFiles) {
+    const relative = rel(file)
+    if (ALLOWLISTED_HTML_FILES.has(relative)) continue
+    const content = fs.readFileSync(file, 'utf8')
+    assert.doesNotMatch(
+      content,
+      /\bdangerouslySetInnerHTML\b/,
+      `${relative} must not use dangerouslySetInnerHTML; render safe React nodes instead`,
+    )
+    assert.doesNotMatch(
+      content,
+      /\.innerHTML\s*=/,
+      `${relative} must not assign innerHTML directly`,
+    )
+  }
+})
+
+test('web UI contains no hardcoded fake validity dates or placeholder export stubs', () => {
+  const uiFiles = [
+    ...walkFiles(
+      path.join(rootDir, 'packages/web/src/app'),
+      (f) => /\.(ts|tsx)$/.test(f) && !f.includes('__tests__') && !f.endsWith('.test.ts') && !f.endsWith('.test.tsx'),
+    ),
+    ...walkFiles(
+      path.join(rootDir, 'packages/web/src/components'),
+      (f) => /\.(ts|tsx)$/.test(f) && !f.includes('__tests__') && !f.endsWith('.test.ts') && !f.endsWith('.test.tsx'),
+    ),
+  ]
+  const forbiddenPlaceholders = [
+    'Jan 15, 2024',
+    'Jan 15, 2025',
+    '287 ',
+    'Audio/photo export coming soon',
+  ]
+  for (const file of uiFiles) {
+    const relative = rel(file)
+    const content = fs.readFileSync(file, 'utf8')
+    for (const marker of forbiddenPlaceholders) {
+      assert.equal(
+        content.includes(marker),
+        false,
+        `${relative} contains forbidden fake placeholder text: ${JSON.stringify(marker)}`,
+      )
+    }
+  }
+})
+
+test('Tailwind config defines the sage design token palette used by project and story views', () => {
+  const tailwindConfig = read('packages/web/tailwind.config.js')
+  assert.match(tailwindConfig, /\bsage\s*:\s*\{[\s\S]*?50:\s*'#[0-9A-Fa-f]{6}'[\s\S]*?600:\s*'#[0-9A-Fa-f]{6}'/)
+})
+
+test('layout and navigation reuse canonical 8-locale localizePath helper without hardcoded locale subsets', () => {
+  const helper = read('packages/web/src/lib/i18n/locale-path.ts')
+  assert.match(helper, /from\s+'@\/i18n\/config'/)
+  assert.match(helper, /export function localizePath\b/)
+
+  for (const file of [
+    'packages/web/src/app/[locale]/dashboard/layout.tsx',
+    'packages/web/src/components/layout/navigation.tsx',
+  ]) {
+    const content = read(file)
+    assert.match(content, /\blocalizePath\b/, `${file} must reuse localizePath`)
+    assert.doesNotMatch(
+      content,
+      /seg === 'en' \|\| seg === 'zh-CN' \|\| seg === 'zh-TW'/,
+      `${file} must not hardcode a truncated 3-locale subset`,
+    )
+  }
+})
