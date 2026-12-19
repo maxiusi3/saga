@@ -10,19 +10,18 @@ beforeEach(async () => { fixture = await startSessionFixture(); process.env.NEXT
 afterEach(async () => { expect(await fixture.close()).toEqual({ listening: false, sockets: 0 }); process.env = { ...savedEnv } })
 test.each(['503', '429', 'drop', 'abort'])('temporary expired-session refresh %s rejects safely without deleting the recoverable cookie', async mode => {
   const original = cookie({ ...fixture.issue(), expires_at: 1 })
+  const controller = new AbortController()
   if (mode === '503' || mode === '429') fixture.control.refreshStatus = Number(mode)
   else if (mode === 'drop') fixture.control.drop = true
-  else fixture.control.headersOnly = true
-  const controller = new AbortController()
-  const pending = getAuthenticatedUser(request(original, controller.signal))
-  let timer: ReturnType<typeof setTimeout> | undefined
-  if (mode === 'abort') timer = setTimeout(() => controller.abort(), 40)
-  const result = await pending
-  if (timer) clearTimeout(timer)
+  else {
+    fixture.control.headersOnly = true
+    fixture.control.onHeadersOnly = () => controller.abort()
+  }
+  const result = await getAuthenticatedUser(request(original, controller.signal))
   expect(result.ok).toBe(false)
   if (!result.ok) { expect(result.response.status).toBe(503); expect(result.response.headers.getSetCookie()).toEqual([]) }
   expect(fixture.captured).toHaveLength(1)
-  fixture.control.refreshStatus = 200; fixture.control.drop = false; fixture.control.headersOnly = false
+  fixture.control.refreshStatus = 200; fixture.control.drop = false; fixture.control.headersOnly = false; fixture.control.onHeadersOnly = null
   const recovered = await getAuthenticatedUser(request(original))
   expect(recovered.ok).toBe(true)
   if (recovered.ok) expect(recovered.headers.getSetCookie().some(value => value.includes('Max-Age=0'))).toBe(false)

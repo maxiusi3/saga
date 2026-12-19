@@ -96,6 +96,11 @@ test('GitHub Actions separates CI, Vercel preview, Supabase production, and Verc
     assert.notEqual(step['working-directory'], 'packages/web')
   }
   assert.ok(stepRuns(production, 'smoke-check-production.mjs'))
+  assert.ok(stepRuns(production, 'https://yoursaga.de5.net'))
+  assert.ok(
+    !stepRuns(production, 'steps.deploy.outputs.url'),
+    'production smoke check should target the public canonical domain, not SSO-protected *.vercel.app URLs',
+  )
 })
 
 test('GitHub Actions schedules daily production health check and Supabase keep-alive', () => {

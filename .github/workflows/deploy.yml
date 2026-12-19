@@ -213,8 +213,5 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
 
-      - name: Smoke test Vercel deployment URL
-        run: node scripts/smoke-check-production.mjs "${{ steps.deploy.outputs.url }}"
-
       - name: Smoke test canonical public domain
         run: node scripts/smoke-check-production.mjs "${{ vars.PRODUCTION_PUBLIC_URL || 'https://yoursaga.de5.net' }}"

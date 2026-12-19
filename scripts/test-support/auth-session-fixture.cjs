@@ -8,7 +8,7 @@ const jwt = (counter) => [Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' 
 async function startSessionFixture(bridge) {
   const sockets = new Set(), captured = [], codes = new Map(), tokens = new Set(), refreshes = new Set()
   let counter = 0, origin = '', mailChallenge = null
-  const control = { userStatus: 200, refreshStatus: 200, hold: false, drop: false, headersOnly: false, userMetadataSize: 0, userDelay: 0 }
+  const control = { userStatus: 200, refreshStatus: 200, hold: false, drop: false, headersOnly: false, onHeadersOnly: null, userMetadataSize: 0, userDelay: 0 }
   const issue = () => {
     const access_token = jwt(++counter), refresh_token = `synthetic-refresh-${counter}`
     tokens.add(access_token); refreshes.add(refresh_token)
@@ -29,7 +29,7 @@ async function startSessionFixture(bridge) {
       const reply = (value, status = 200) => { response.writeHead(status); response.end(JSON.stringify(value)) }
       if (control.drop) return request.socket.destroy()
       if (control.hold) return
-      if (control.headersOnly) { response.writeHead(200); response.write('{'); return }
+      if (control.headersOnly) { response.writeHead(200); response.write('{', () => { if (typeof control.onHeadersOnly === 'function') control.onHeadersOnly() }); return }
       if (url.pathname.endsWith('/authorize')) {
         if (url.searchParams.get('code_challenge_method') !== 's256') return reply({ msg: 'S256 required' }, 400)
         const code = `synthetic-code-${++counter}`
