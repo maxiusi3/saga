@@ -1,14 +1,13 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { EnhancedButton } from '@/components/ui/enhanced-button'
 import { EnhancedCard, EnhancedCardContent, EnhancedCardHeader, EnhancedCardTitle } from '@/components/ui/enhanced-card'
 import { ModernAudioPlayer } from '@/components/ui/modern-audio-player'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { Badge } from '@/components/ui/badge'
-import { Edit, Share, Download, Heart, MessageCircle, ChevronLeft, MoreHorizontal, Mic } from 'lucide-react'
+import { Edit, Share, Download, Heart, MessageCircle, ChevronLeft, Printer, Mic } from 'lucide-react'
 import { createClientSupabase } from '@/lib/supabase'
 import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
@@ -20,25 +19,30 @@ import { PublicArchivePanel } from '@/components/stories/PublicArchivePanel'
 import { agentService } from '@/lib/agent-service'
 import { publicArchiveService, type PublicArchiveContributionStatus } from '@/lib/public-archive-service'
 import type { PublicArchiveApprovedEventSummary } from '@saga/shared/types/public-archive'
-// removed unused interactions import
 import { StorageService } from '@/lib/storage'
-import { canUserPerformAction } from '@saga/shared/lib/permissions'
+import { localizePath } from '@/lib/i18n/locale-path'
+import {
+  buildStandaloneKeepsakeHtml,
+  formatFamilyShareMessage,
+  triggerTextFileDownload,
+} from '@/lib/keepsake-export'
 import { toast } from 'sonner'
 
 export default function StoryDetailPage() {
   const params = useParams()
+  const router = useRouter()
   const { user } = useAuthStore()
   const locale = useLocale()
+  const zh = locale.toLowerCase().startsWith('zh')
   const t = useTranslations('stories')
-  const withLocale = (path: string) => `/${locale}${path}`
+  const withLocale = (path: string) => localizePath(path, locale)
   const projectId = params.id as string
   const storyId = params.storyId as string
 
   const [story, setStory] = useState<Story | null>(null)
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [editedTitle, setEditedTitle] = useState('')
-  const [isEditingTranscript, setIsEditingTranscript] = useState(false)
-  const [editedTranscript, setEditedTranscript] = useState('')
+  const [isFavorite, setIsFavorite] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [userRole, setUserRole] = useState<'facilitator' | 'storyteller' | null>(null)
@@ -78,7 +82,13 @@ export default function StoryDetailPage() {
 
         setStory(storyData)
         setEditedTitle(storyData.title || '')
-        setEditedTranscript(storyData.transcript || '')
+        try {
+          const rawFavs = localStorage.getItem(`saga:favorites:${user.id}`)
+          const favs = rawFavs ? (JSON.parse(rawFavs) as string[]) : []
+          setIsFavorite(Array.isArray(favs) && favs.includes(storyData.id))
+        } catch {
+          setIsFavorite(false)
+        }
         
         // Determine user role - check if user is the storyteller
         const isStoryteller = storyData.storyteller_id === user.id
@@ -134,22 +144,87 @@ export default function StoryDetailPage() {
 
   const canEditStory = userRole === 'storyteller' && story?.storyteller_id === user?.id
 
-  const handleSaveTranscript = async () => {
-    if (!story) return
+  const activeAudioUrl =
+    (selectedIndex === 0 ? story?.audio_url : segments[selectedIndex - 1]?.audio_url) || ''
 
+  const handleToggleFavorite = () => {
+    if (!story || !user?.id) return
+    const key = `saga:favorites:${user.id}`
     try {
-      const success = await storyService.updateStory(story.id, { transcript: editedTranscript })
-      if (success) {
-        setStory(prev => prev ? { ...prev, transcript: editedTranscript } : null)
-        setIsEditingTranscript(false)
-        toast.success('Transcript updated successfully')
-      } else {
-        toast.error('Failed to update transcript')
-      }
-    } catch (error) {
-      console.error('Error updating transcript:', error)
-      toast.error('Failed to update transcript')
+      const raw = localStorage.getItem(key)
+      const list: string[] = raw ? JSON.parse(raw) : []
+      const nextSet = new Set(Array.isArray(list) ? list : [])
+      const nextFav = !nextSet.has(story.id)
+      if (nextFav) nextSet.add(story.id)
+      else nextSet.delete(story.id)
+      localStorage.setItem(key, JSON.stringify(Array.from(nextSet)))
+      setIsFavorite(nextFav)
+      toast.success(nextFav ? (zh ? '已加入收藏' : 'Added to favorites') : (zh ? '已取消收藏' : 'Removed from favorites'))
+    } catch {
+      toast.error(zh ? '无法保存收藏状态' : 'Could not update favorites')
     }
+  }
+
+  const handleShareStory = async () => {
+    if (!story) return
+    const url = typeof window !== 'undefined' ? window.location.href : ''
+    const message = formatFamilyShareMessage(
+      {
+        id: story.id,
+        title: story.title || story.ai_generated_title || 'Family Story',
+        summary: story.ai_summary || null,
+        transcript: story.transcript || '',
+        happenedAt: story.happened_at || null,
+        createdAt: story.created_at,
+      },
+      locale,
+      url,
+    )
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({ title: story.title, text: message, url })
+        return
+      }
+      await navigator.clipboard.writeText(message)
+      toast.success(zh ? '已复制分享文案与链接' : 'Share summary and link copied')
+    } catch {
+      toast.error(zh ? '复制失败，请手动复制页面链接' : 'Could not share; please copy the page URL')
+    }
+  }
+
+  const handleExportStoryKeepsake = () => {
+    if (!story) return
+    const html = buildStandaloneKeepsakeHtml({
+      bookTitle: story.title || story.ai_generated_title || (zh ? '家庭故事' : 'Family Story'),
+      locale,
+      chapters: [
+        {
+          id: story.id,
+          title: story.title || story.ai_generated_title || (zh ? '未命名故事' : 'Untitled Story'),
+          summary: story.ai_summary || null,
+          transcript: story.transcript || story.content || '',
+          happenedAt: story.happened_at || null,
+          createdAt: story.created_at,
+          followUpQuestions: Array.isArray(story.ai_follow_up_questions) ? story.ai_follow_up_questions : undefined,
+        },
+      ],
+    })
+    const slug = (story.title || 'story').replace(/[^a-zA-Z0-9\u4e00-\u9fff]+/g, '-').slice(0, 40) || 'story'
+    triggerTextFileDownload(`${slug}-keepsake.html`, html, 'text/html;charset=utf-8')
+    toast.success(zh ? '故事纪念页已开始下载' : 'Story keepsake HTML downloaded')
+  }
+
+  const handleDownloadAudio = () => {
+    if (!activeAudioUrl) {
+      toast.error(zh ? '当前片段暂无可下载的音频' : 'No audio recording is attached to this segment')
+      return
+    }
+    const link = document.createElement('a')
+    link.href = activeAudioUrl
+    link.download = ''
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    link.click()
   }
 
 
@@ -203,31 +278,31 @@ export default function StoryDetailPage() {
     <div className="min-h-screen bg-gradient-to-br from-sage-50 to-sage-100">
       <div className="max-w-7xl mx-auto p-6">
         {/* Header */}
-        <div className="flex items-center gap-4 mb-8">
+        <div className="no-print flex flex-wrap items-center gap-4 mb-8">
           <Link href={withLocale(`/dashboard/projects/${projectId}`)}>
             <EnhancedButton variant="secondary" size="sm">
               <ChevronLeft className="h-4 w-4 mr-2" />
               {t('detail.backToStories')}
             </EnhancedButton>
           </Link>
-          <div className="flex items-center gap-3 ml-auto">
+          <div className="flex flex-wrap items-center gap-3 ml-auto">
             <EnhancedButton variant="default" size="sm" onClick={() => {
-              const params = new URLSearchParams({ parent: String(storyId) })
-              window.location.href = withLocale(`/dashboard/projects/${projectId}/record?${params.toString()}`)
+              const search = new URLSearchParams({ parent: String(storyId) })
+              router.push(withLocale(`/dashboard/projects/${projectId}/record?${search.toString()}`))
             }}>
               <Mic className="h-4 w-4 mr-2" />
               {t('detail.recordFollowUp')}
             </EnhancedButton>
-            <EnhancedButton variant="outline" size="sm">
+            <EnhancedButton variant="outline" size="sm" onClick={() => { void handleShareStory() }}>
               <Share className="h-4 w-4 mr-2" />
               Share
             </EnhancedButton>
-            <EnhancedButton variant="outline" size="sm">
+            <EnhancedButton variant="outline" size="sm" onClick={handleExportStoryKeepsake}>
               <Download className="h-4 w-4 mr-2" />
               Export
             </EnhancedButton>
-            <EnhancedButton variant="outline" size="sm">
-              <MoreHorizontal className="h-4 w-4" />
+            <EnhancedButton variant="outline" size="sm" onClick={() => window.print()} aria-label={zh ? '打印纪念页' : 'Print story'}>
+              <Printer className="h-4 w-4" />
             </EnhancedButton>
           </div>
         </div>
@@ -285,10 +360,11 @@ export default function StoryDetailPage() {
 
 
                 {/* Audio Player */}
-                <div className="mb-6">
+                <div className="no-print mb-6">
                   <ModernAudioPlayer
-                    src={(selectedIndex === 0 ? story.audio_url : (segments[selectedIndex - 1]?.audio_url)) || ''}
-                    showDownload={true}
+                    src={activeAudioUrl}
+                    showDownload={Boolean(activeAudioUrl)}
+                    onDownload={handleDownloadAudio}
                     onPrevSegment={() => {
                       if (selectedIndex > 0) {
                         const nextIndex = selectedIndex - 1
@@ -336,12 +412,12 @@ export default function StoryDetailPage() {
                   
                   {isEditingSeg ? (
                     <div className="space-y-4">
-                      <div
-                        className="min-h-[200px] p-3 border rounded bg-white"
-                        contentEditable
-                        suppressContentEditableWarning
-                        onInput={(e) => setEditedSegContent((e.target as HTMLElement).innerHTML)}
-                        dangerouslySetInnerHTML={{ __html: editedSegContent }}
+                      <Textarea
+                        value={editedSegContent}
+                        onChange={(e) => setEditedSegContent(e.target.value)}
+                        rows={10}
+                        aria-label={zh ? '编辑故事文字稿' : 'Edit story transcript'}
+                        className="min-h-[220px] bg-white font-sans text-base leading-relaxed"
                       />
                       <div className="space-y-2">
                         <div className="flex flex-wrap gap-2">
@@ -532,6 +608,14 @@ export default function StoryDetailPage() {
                     {story.ai_follow_up_questions.map((question, index) => (
                       <button
                         key={index}
+                        type="button"
+                        onClick={() => {
+                          const search = new URLSearchParams({
+                            parent: String(storyId),
+                            prompt: question,
+                          })
+                          router.push(withLocale(`/dashboard/projects/${projectId}/record?${search.toString()}`))
+                        }}
                         className="text-left p-3 text-sm text-gray-700 hover:bg-sage-50 rounded-lg border border-gray-200 w-full transition-colors"
                       >
                         {question}
@@ -543,21 +627,38 @@ export default function StoryDetailPage() {
             )}
 
             {/* Story Actions */}
-            <EnhancedCard>
+            <EnhancedCard className="no-print">
               <EnhancedCardHeader>
                 <EnhancedCardTitle>Story Actions</EnhancedCardTitle>
               </EnhancedCardHeader>
               <EnhancedCardContent>
                 <div className="space-y-3">
-                  <EnhancedButton variant="outline" size="sm" className="w-full justify-start">
-                    <Heart className="w-4 h-4 mr-2" />
-                    {t('detail.addToFavorites')}
+                  <EnhancedButton
+                    variant="outline"
+                    size="sm"
+                    aria-pressed={isFavorite}
+                    onClick={handleToggleFavorite}
+                    className="w-full justify-start"
+                  >
+                    <Heart className={`w-4 h-4 mr-2 ${isFavorite ? 'fill-rose-500 text-rose-500' : ''}`} />
+                    {isFavorite ? (zh ? '已收藏' : 'Favorited') : t('detail.addToFavorites')}
                   </EnhancedButton>
-                  <EnhancedButton variant="outline" size="sm" className="w-full justify-start">
-                    <Download className="w-4 w-4 mr-2" />
+                  <EnhancedButton
+                    variant="outline"
+                    size="sm"
+                    disabled={!activeAudioUrl}
+                    onClick={handleDownloadAudio}
+                    className="w-full justify-start"
+                  >
+                    <Download className="w-4 h-4 mr-2" />
                     {t('detail.downloadAudio')}
                   </EnhancedButton>
-                  <EnhancedButton variant="outline" size="sm" className="w-full justify-start">
+                  <EnhancedButton
+                    variant="outline"
+                    size="sm"
+                    onClick={() => { void handleShareStory() }}
+                    className="w-full justify-start"
+                  >
                     <Share className="w-4 h-4 mr-2" />
                     {t('actions.shareStory')}
                   </EnhancedButton>

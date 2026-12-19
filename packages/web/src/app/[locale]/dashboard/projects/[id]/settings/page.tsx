@@ -18,6 +18,7 @@ import { projectService, ProjectWithMembers } from '@/lib/projects'
 import { useAuthStore } from '@/stores/auth-store'
 import { toast } from 'react-hot-toast'
 import { InvitationManager } from '@/components/invitations/invitation-manager'
+import { localizePath } from '@/lib/i18n/locale-path'
 
 export default function ProjectSettingsPage() {
   const t = useTranslations('project-settings')
@@ -26,10 +27,7 @@ export default function ProjectSettingsPage() {
   const { user } = useAuthStore()
   const projectId = params.id as string
   const locale = (params?.locale as string) || 'en'
-  const withLocale = (path: string) => {
-    const normalized = path.startsWith('/') ? path : `/${path}`
-    return `/${locale}${normalized}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
   
   const [project, setProject] = useState<ProjectWithMembers | null>(null)
   const [projectName, setProjectName] = useState('')
@@ -194,24 +192,26 @@ export default function ProjectSettingsPage() {
                     variant="secondary"
                     className="w-full justify-start"
                     onClick={() => {
-                      // AUD-04 FIX: Show Beta notice instead of generic "coming soon"
-                      toast.success(
-                        'Export Beta: Download includes stories, transcripts, and summaries. Audio/photo export coming soon!',
-                        { duration: 5000 }
-                      )
-                      // TODO: Trigger actual export API call
-                      // window.location.href = `/api/projects/${projectId}/export`
+                      router.push(withLocale(`/dashboard/projects/${projectId}/memoir`))
                     }}
                   >
                     <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                     </svg>
-                    {t('quickActions.exportData')} <span className="ml-2 text-xs text-blue-400">(Beta)</span>
+                    {t('quickActions.exportData')}
                   </EnhancedButton>
-                  <EnhancedButton 
-                    variant="secondary" 
+                  <EnhancedButton
+                    variant="secondary"
                     className="w-full justify-start"
-                    onClick={() => toast.success(t('messages.shareSoon'))}
+                    onClick={async () => {
+                      const shareUrl = `${window.location.origin}${withLocale(`/dashboard/projects/${projectId}`)}`
+                      try {
+                        await navigator.clipboard.writeText(shareUrl)
+                        toast.success(locale.toLowerCase().startsWith('zh') ? '项目链接已复制' : 'Project link copied')
+                      } catch {
+                        toast.error(locale.toLowerCase().startsWith('zh') ? '无法复制链接，请手动复制地址栏' : 'Could not copy link')
+                      }
+                    }}
                   >
                     <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />

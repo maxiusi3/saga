@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { EnhancedButton } from '@/components/ui/enhanced-button'
 import { EnhancedCard } from '@/components/ui/enhanced-card'
@@ -9,17 +9,11 @@ import { StoryCard } from '@/components/ui/story-card'
 import { FilterTabs } from '@/components/ui/filter-tabs'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Settings, Search, Play, Sparkles, BookOpen, Clock, Heart, Filter, Plus, Edit, Trash2, UserPlus, MessageCircle, HelpCircle, Users, BarChart3, Download, Share, ExternalLink } from 'lucide-react'
+import { Search, BookOpen, Plus, Users, Download, RefreshCw, X } from 'lucide-react'
 import Link from 'next/link'
-import { ChapterSummaryCard } from '@/components/story/chapter-summary-card'
-import { ChapterProgress } from '@/components/chapters/chapter-progress'
-import { PromptQueue } from '@/components/prompts/prompt-queue'
-import { AIGeneratedContent } from '@saga/shared/lib/ai-services'
 import {
   ActionPermissionGate,
-  RolePermissionGate,
   PermissionProvider,
 } from '@/components/permissions/PermissionGate'
 import { UserRole, getRoleDisplayInfo, calculateUserPermissions } from '@saga/shared/lib/permissions'
@@ -29,6 +23,9 @@ import { useAuthStore } from '@/stores/auth-store'
 import { toast } from 'react-hot-toast'
 import { ErrorBoundary } from '@/components/error-boundary'
 import { ConnectedProjectHub } from '@/components/projects/ConnectedProjectHub'
+import { localizePath } from '@/lib/i18n/locale-path'
+import { buildMemoirBook, buildProjectMemoirHtml, type MemoirStoryItem } from '@/lib/memoir-book'
+import { triggerTextFileDownload } from '@/lib/keepsake-export'
 
 interface StoryWithDetails extends Story {
   storyteller_name?: string
@@ -36,7 +33,7 @@ interface StoryWithDetails extends Story {
   duration?: number
   category?: string
   prompt?: string
-  ai_content?: AIGeneratedContent
+  ai_content?: unknown
   interaction_summary?: {
     comments: number
     followups: number
@@ -70,26 +67,24 @@ export default function ProjectDetailClient({ mediaAssetsEnabled = false }: { me
 
 function ProjectDetailContent({ mediaAssetsEnabled }: { mediaAssetsEnabled: boolean }) {
   const params = useParams()
+  const router = useRouter()
   const { user } = useAuthStore()
   const projectId = params.id as string
   const locale = useLocale()
+  const zh = locale.toLowerCase().startsWith('zh')
   const tProjects = useTranslations('projects')
   const tCommon = useTranslations('common')
-  const withLocale = (path: string) => {
-    if (!path.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
 
   const [project, setProject] = useState<ProjectWithMembers | null>(null)
   const [stories, setStories] = useState<StoryWithDetails[]>([])
-  const [chapterSummaries, setChapterSummaries] = useState<ChapterSummary[]>([])
   const [searchQuery, setSearchQuery] = useState('')
   const [loading, setLoading] = useState(true)
-  const [filterType, setFilterType] = useState<'all' | 'stories' | 'chapters'>('all')
+  const [refreshing, setRefreshing] = useState(false)
   const [selectedStorytellerFilter, setSelectedStorytellerFilter] = useState<string>('all')
   const [selectedThemeFilter, setSelectedThemeFilter] = useState<string>('all')
   const [sortBy, setSortBy] = useState<'latest' | 'oldest' | 'most-comments'>('latest')
+  const [visibleCount, setVisibleCount] = useState(12)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -173,15 +168,79 @@ function ProjectDetailContent({ mediaAssetsEnabled }: { mediaAssetsEnabled: bool
     }
   }
 
+  const handleRefreshFeed = async () => {
+    if (refreshing) return
+    setRefreshing(true)
+    try {
+      const projectStories = await storyService.getStoriesByProject(projectId)
+      setStories(projectStories || [])
+      toast.success(zh ? '故事列表已刷新' : 'Story feed refreshed')
+    } catch {
+      toast.error(zh ? '刷新失败，请重试' : 'Could not refresh stories')
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
+  const handleDownloadKeepsake = () => {
+    if (!project || safeStories.length === 0) return
+    const book = buildMemoirBook(
+      { name: project.name, description: project.description },
+      safeStories as MemoirStoryItem[],
+      locale,
+    )
+    const html = buildProjectMemoirHtml(book, locale)
+    const slug = project.name.replace(/[^a-zA-Z0-9\u4e00-\u9fff]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'family-memoir'
+    triggerTextFileDownload(`${slug}-keepsake.html`, html, 'text/html;charset=utf-8')
+    toast.success(zh ? '纪念册 HTML 已开始下载' : 'Keepsake HTML download started')
+  }
+
   // Filter and sort stories
   const safeStories = Array.isArray(stories) ? stories : []
+  const now = new Date()
+  const storiesThisMonth = safeStories.filter(story => {
+    const created = new Date(story.created_at)
+    return (
+      !Number.isNaN(created.getTime()) &&
+      created.getFullYear() === now.getFullYear() &&
+      created.getMonth() === now.getMonth()
+    )
+  }).length
+  const normalizedQuery = searchQuery.trim().toLowerCase()
+  const themeOptions = Array.from(
+    new Set([
+      ...safeStories.map(s => s?.category?.trim()).filter((c): c is string => Boolean(c)),
+      'childhood',
+      'family',
+      'immigration',
+    ]),
+  )
   const filteredStories = safeStories.filter(story => {
-    if (searchQuery && !story.title?.toLowerCase().includes(searchQuery.toLowerCase()) &&
-        !story.ai_summary?.toLowerCase().includes(searchQuery.toLowerCase())) {
-      return false
+    if (normalizedQuery) {
+      const haystack = [
+        story.title,
+        story.ai_generated_title,
+        story.ai_summary,
+        story.transcript,
+        story.category,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+      if (!haystack.includes(normalizedQuery)) return false
     }
     if (selectedStorytellerFilter !== 'all' && story.storyteller_name !== selectedStorytellerFilter) {
       return false
+    }
+    if (selectedThemeFilter !== 'all') {
+      const target = selectedThemeFilter.toLowerCase()
+      const categoryMatches = (story.category || '').toLowerCase() === target
+      const textMatches = [story.title, story.ai_summary, story.transcript]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(target)
+      if (!categoryMatches && !textMatches) return false
     }
     return true
   }).sort((a, b) => {
@@ -196,6 +255,8 @@ function ProjectDetailContent({ mediaAssetsEnabled }: { mediaAssetsEnabled: bool
         return 0
     }
   })
+  const visibleStories = filteredStories.slice(0, visibleCount)
+  const hasActiveFilters = Boolean(normalizedQuery) || selectedStorytellerFilter !== 'all' || selectedThemeFilter !== 'all'
 
   // Get unique storytellers for filter
   const storytellers = Array.from(new Set(safeStories.map(s => s?.storyteller_name).filter(Boolean)))
@@ -279,12 +340,14 @@ function ProjectDetailContent({ mediaAssetsEnabled }: { mediaAssetsEnabled: bool
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              {!mediaAssetsEnabled && <EnhancedButton variant="outline" size="sm" disabled>
-                <Download className="w-4 h-4 mr-2" />
-                {tProjects('detail.actions.exportStories')}
-              </EnhancedButton>}
-                {project.is_owner && (
+            <div className="flex flex-wrap items-center gap-3">
+              <Link href={withLocale(`/dashboard/projects/${projectId}/memoir`)}>
+                <EnhancedButton variant="outline" size="sm">
+                  <BookOpen className="w-4 h-4 mr-2" />
+                  {zh ? '阅读家族回忆录' : 'Read Memoir'}
+                </EnhancedButton>
+              </Link>
+              {project.is_owner && (
                 <Link href={withLocale(`/dashboard/projects/${projectId}/settings`)}>
                   <EnhancedButton variant="outline" size="sm">
                     <Users className="w-4 h-4 mr-2" />
@@ -320,12 +383,46 @@ function ProjectDetailContent({ mediaAssetsEnabled }: { mediaAssetsEnabled: bool
                 <div className="p-6">
                   <h3 className="font-semibold text-gray-900 mb-4">{tProjects('detail.filters.title')}</h3>
 
+                  {/* Search Input */}
+                  <div className="mb-6">
+                    <label htmlFor="project-story-search" className="text-sm font-medium text-gray-700 mb-2 block">
+                      {zh ? '搜索故事' : 'Search Stories'}
+                    </label>
+                    <div className="relative">
+                      <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Input
+                        id="project-story-search"
+                        value={searchQuery}
+                        onChange={(e) => {
+                          setSearchQuery(e.target.value)
+                          setVisibleCount(12)
+                        }}
+                        placeholder={zh ? '标题、摘要或内容关键词' : 'Title, summary, or transcript...'}
+                        className="pl-9 pr-8"
+                      />
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          aria-label={zh ? '清除搜索' : 'Clear search'}
+                          onClick={() => setSearchQuery('')}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
                   {/* Storyteller Filter */}
                   <div className="mb-6">
-                    <label className="text-sm font-medium text-gray-700 mb-2 block">{tProjects('detail.filters.allStorytellers')}</label>
+                    <label htmlFor="storyteller-filter" className="text-sm font-medium text-gray-700 mb-2 block">{tProjects('detail.filters.allStorytellers')}</label>
                     <select
+                      id="storyteller-filter"
                       value={selectedStorytellerFilter}
-                      onChange={(e) => setSelectedStorytellerFilter(e.target.value)}
+                      onChange={(e) => {
+                        setSelectedStorytellerFilter(e.target.value)
+                        setVisibleCount(12)
+                      }}
                       className="w-full p-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-sage-500"
                     >
                       <option value="all">{tProjects('detail.filters.allStorytellers')}</option>
@@ -337,16 +434,25 @@ function ProjectDetailContent({ mediaAssetsEnabled }: { mediaAssetsEnabled: bool
 
                   {/* Theme Filter */}
                   <div className="mb-6">
-                    <label className="text-sm font-medium text-gray-700 mb-2 block">{tProjects('detail.filters.allThemes')}</label>
+                    <label htmlFor="theme-filter" className="text-sm font-medium text-gray-700 mb-2 block">{tProjects('detail.filters.allThemes')}</label>
                     <select
+                      id="theme-filter"
                       value={selectedThemeFilter}
-                      onChange={(e) => setSelectedThemeFilter(e.target.value)}
+                      onChange={(e) => {
+                        setSelectedThemeFilter(e.target.value)
+                        setVisibleCount(12)
+                      }}
                       className="w-full p-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-sage-500"
                     >
                       <option value="all">{tProjects('detail.filters.allThemes')}</option>
-                      <option value="childhood">{tProjects('detail.filters.themes.childhood')}</option>
-                      <option value="family">{tProjects('detail.filters.themes.family')}</option>
-                      <option value="immigration">{tProjects('detail.filters.themes.immigration')}</option>
+                      {themeOptions.map(theme => {
+                        const preset = theme === 'childhood' || theme === 'family' || theme === 'immigration'
+                        return (
+                          <option key={theme} value={theme}>
+                            {preset ? tProjects(`detail.filters.themes.${theme}`) : theme}
+                          </option>
+                        )
+                      })}
                     </select>
                   </div>
 
@@ -371,16 +477,30 @@ function ProjectDetailContent({ mediaAssetsEnabled }: { mediaAssetsEnabled: bool
                 <div className="p-6">
                   <h3 className="font-semibold text-gray-900 mb-4">{tProjects('detail.quickActions.title')}</h3>
                   <div className="space-y-3">
-                    {!mediaAssetsEnabled && <EnhancedButton variant="outline" size="sm" className="w-full justify-start" disabled>
-                      <BarChart3 className="w-4 h-4 mr-2" />
-                      {tProjects('detail.quickActions.exportAll')}
-                    </EnhancedButton>}
-                    <EnhancedButton variant="outline" size="sm" className="w-full justify-start">
-                      <Filter className="w-4 h-4 mr-2" />
-                      {tProjects('detail.quickActions.archiveSelected')}
+                    <Link href={withLocale(`/dashboard/projects/${projectId}/memoir`)} className="block">
+                      <EnhancedButton variant="outline" size="sm" className="w-full justify-start">
+                        <BookOpen className="w-4 h-4 mr-2" />
+                        {zh ? '阅读家族回忆录' : 'Read Family Memoir'}
+                      </EnhancedButton>
+                    </Link>
+                    <EnhancedButton
+                      variant="outline"
+                      size="sm"
+                      className="w-full justify-start"
+                      disabled={safeStories.length === 0}
+                      onClick={handleDownloadKeepsake}
+                    >
+                      <Download className="w-4 h-4 mr-2" />
+                      {zh ? '下载纪念册 (.html)' : 'Download Keepsake (.html)'}
                     </EnhancedButton>
-                    <EnhancedButton variant="outline" size="sm" className="w-full justify-start">
-                      <Share className="w-4 h-4 mr-2" />
+                    <EnhancedButton
+                      variant="outline"
+                      size="sm"
+                      className="w-full justify-start"
+                      disabled={refreshing}
+                      onClick={() => { void handleRefreshFeed() }}
+                    >
+                      <RefreshCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
                       {tProjects('detail.quickActions.refreshFeed')}
                     </EnhancedButton>
                   </div>
@@ -398,7 +518,7 @@ function ProjectDetailContent({ mediaAssetsEnabled }: { mediaAssetsEnabled: bool
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-600">{tProjects('detail.statistics.thisMonth')}</span>
-                      <span className="font-medium">5</span>
+                      <span className="font-medium">{storiesThisMonth}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-600">{tProjects('detail.statistics.totalComments')}</span>
@@ -415,38 +535,25 @@ function ProjectDetailContent({ mediaAssetsEnabled }: { mediaAssetsEnabled: bool
 
             {/* Main Content */}
             <div className="lg:col-span-3">
-              {/* Project Validity Period Progress */}
-              <EnhancedCard className="mb-6">
-                <div className="p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <Clock className="w-5 h-5 text-sage-600" />
-                      <h3 className="font-semibold text-gray-900">{tProjects('detail.validityPeriod.title')}</h3>
-                    </div>
-                    <div className="text-sm text-gray-600">
-                      <span className="font-medium text-sage-600">287 {tProjects('detail.validityPeriod.days')}</span> {tProjects('detail.validityPeriod.remaining')}
-                    </div>
+              {/* Real Archive Overview & Memoir Entry Banner */}
+              <EnhancedCard className="mb-6 border-sage-200 bg-white">
+                <div className="p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-1">
+                    <h3 className="font-serif text-lg font-semibold text-sage-800">
+                      {zh ? '家族档案概览' : 'Family Archive Overview'}
+                    </h3>
+                    <p className="text-sm text-stone-600">
+                      {zh
+                        ? `创建于 ${new Date(project.created_at).toLocaleDateString(locale)} · ${safeStories.length} 篇故事 · ${project.members.length || project.member_count || 0} 位成员`
+                        : `Created ${new Date(project.created_at).toLocaleDateString(locale)} · ${safeStories.length} ${safeStories.length === 1 ? 'story' : 'stories'} · ${project.members.length || project.member_count || 0} ${(project.members.length || project.member_count || 0) === 1 ? 'member' : 'members'}`}
+                    </p>
                   </div>
-
-                  {/* Progress Bar */}
-                  <div className="space-y-2">
-                    <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
-                      <div
-                        className="bg-gradient-to-r from-sage-500 to-sage-600 h-3 rounded-full transition-all duration-500"
-                        style={{ width: '78%' }}
-                      ></div>
-                    </div>
-                    <div className="flex justify-between text-xs text-gray-500">
-                      <span>{tProjects('detail.validityPeriod.started')} Jan 15, 2024</span>
-                      <span>{tProjects('detail.validityPeriod.expires')} Jan 15, 2025</span>
-                    </div>
-                  </div>
-
-                  {/* Status Info */}
-                  <div className="mt-3 flex items-center gap-2 text-sm">
-                    <Badge className="bg-green-100 text-green-800">{tProjects('detail.validityPeriod.status.active')}</Badge>
-                    <span className="text-gray-600">{tProjects('detail.validityPeriod.serviceAvailable')}</span>
-                  </div>
+                  <Link href={withLocale(`/dashboard/projects/${projectId}/memoir`)}>
+                    <EnhancedButton size="sm" className="bg-sage-600 text-white hover:bg-sage-700">
+                      <BookOpen className="w-4 h-4 mr-2" />
+                      {zh ? '打开家族回忆录阅读模式' : 'Read Family Memoir'}
+                    </EnhancedButton>
+                  </Link>
                 </div>
               </EnhancedCard>
 
@@ -455,33 +562,56 @@ function ProjectDetailContent({ mediaAssetsEnabled }: { mediaAssetsEnabled: bool
                 <EnhancedCard className="p-12 text-center bg-gradient-to-br from-primary/5 to-primary/10 border-primary/20">
                   <div className="max-w-md mx-auto space-y-6">
                     <div className="text-5xl mb-4">{tProjects('detail.empty.emoji')}</div>
-                    <div className="space-y-3">
-                      <h2 className="text-2xl font-semibold text-foreground">{tProjects('detail.empty.title')}</h2>
-                      <p className="text-muted-foreground">
-                        {project.user_role === 'storyteller'
-                          ? tProjects('detail.empty.storytellerMessage')
-                          : tProjects('detail.empty.facilitatorMessage')
-                        }
-                      </p>
-                    </div>
-
-                    <ActionPermissionGate
-                      action="canCreateStories"
-                      userRole={project.user_role}
-                      isProjectOwner={project.is_owner}
-                    >
-                      <Link href={withLocale(`/dashboard/projects/${projectId}/record`)}>
-                        <EnhancedButton size="lg">
-                          <BookOpen className="h-5 w-5 mr-2" />
-                          {tProjects('detail.empty.action')}
+                    {hasActiveFilters && safeStories.length > 0 ? (
+                      <div className="space-y-4">
+                        <h2 className="text-2xl font-semibold text-foreground">
+                          {zh ? '没有符合筛选条件的故事' : 'No stories match these filters'}
+                        </h2>
+                        <p className="text-muted-foreground">
+                          {zh ? '试试清空搜索词或切换其他主题筛选。' : 'Clear your search query or reset the filters to view all stories.'}
+                        </p>
+                        <EnhancedButton
+                          variant="outline"
+                          onClick={() => {
+                            setSearchQuery('')
+                            setSelectedStorytellerFilter('all')
+                            setSelectedThemeFilter('all')
+                          }}
+                        >
+                          {zh ? '清空筛选' : 'Clear filters'}
                         </EnhancedButton>
-                      </Link>
-                    </ActionPermissionGate>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="space-y-3">
+                          <h2 className="text-2xl font-semibold text-foreground">{tProjects('detail.empty.title')}</h2>
+                          <p className="text-muted-foreground">
+                            {project.user_role === 'storyteller'
+                              ? tProjects('detail.empty.storytellerMessage')
+                              : tProjects('detail.empty.facilitatorMessage')
+                            }
+                          </p>
+                        </div>
+
+                        <ActionPermissionGate
+                          action="canCreateStories"
+                          userRole={project.user_role}
+                          isProjectOwner={project.is_owner}
+                        >
+                          <Link href={withLocale(`/dashboard/projects/${projectId}/record`)}>
+                            <EnhancedButton size="lg">
+                              <BookOpen className="h-5 w-5 mr-2" />
+                              {tProjects('detail.empty.action')}
+                            </EnhancedButton>
+                          </Link>
+                        </ActionPermissionGate>
+                      </>
+                    )}
                   </div>
                 </EnhancedCard>
               ) : (
                 <div className="space-y-4">
-                  {filteredStories.map((story) => {
+                  {visibleStories.map((story) => {
                     // Get story text preview (first 50 characters)
                     const textPreview = story.transcript
                       ? story.transcript.substring(0, 50) + (story.transcript.length > 50 ? '...' : '')
@@ -521,19 +651,24 @@ function ProjectDetailContent({ mediaAssetsEnabled }: { mediaAssetsEnabled: bool
                         onDelete={mediaAssetsEnabled && permissions.canDeleteStories ? () => handleDeleteStory(story.id) : undefined}
                         deleting={deletingStories.has(story.id)}
                         deleteLabel={tProjects(deletingStories.has(story.id) ? 'detail.deletePending' : 'detail.deleteAction')}
-                        onPlay={() => window.location.href = withLocale(`/dashboard/projects/${projectId}/stories/${story.id}`)}
-                        onComment={() => window.location.href = withLocale(`/dashboard/projects/${projectId}/stories/${story.id}#comments`)}
+                        onPlay={() => router.push(withLocale(`/dashboard/projects/${projectId}/stories/${story.id}`))}
+                        onComment={() => router.push(withLocale(`/dashboard/projects/${projectId}/stories/${story.id}#comments`))}
                         className="cursor-pointer hover:shadow-lg transition-shadow"
                       />
                     )
                   })}
 
-                  {/* Load More Button */}
-                  <div className="text-center pt-6">
-                    <EnhancedButton variant="outline">
-                      {tProjects('detail.loadMore')}
-                    </EnhancedButton>
-                  </div>
+                  {/* Load More Button (only when additional stories exist) */}
+                  {filteredStories.length > visibleCount && (
+                    <div className="text-center pt-6">
+                      <EnhancedButton
+                        variant="outline"
+                        onClick={() => setVisibleCount(count => count + 12)}
+                      >
+                        {tProjects('detail.loadMore')} ({filteredStories.length - visibleCount})
+                      </EnhancedButton>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

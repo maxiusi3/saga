@@ -18,6 +18,34 @@ interface SearchFilters {
   chapterIds?: string[]
 }
 
+const SAFE_HIGHLIGHT_PATTERN = /<(b|mark)>([\s\S]*?)<\/\1>/gi
+
+function renderSafeHighlightedHeadline(headline: string): React.ReactNode[] {
+  const nodes: React.ReactNode[] = []
+  let lastIndex = 0
+  let key = 0
+  let match: RegExpExecArray | null
+  SAFE_HIGHLIGHT_PATTERN.lastIndex = 0
+
+  while ((match = SAFE_HIGHLIGHT_PATTERN.exec(headline)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(headline.slice(lastIndex, match.index))
+    }
+    nodes.push(
+      <mark key={key++} className="bg-amber-100 text-stone-900 rounded px-0.5 font-medium">
+        {match[2]}
+      </mark>,
+    )
+    lastIndex = match.index + match[0].length
+  }
+
+  if (lastIndex < headline.length) {
+    nodes.push(headline.slice(lastIndex))
+  }
+
+  return nodes
+}
+
 export function StorySearch({ projectId, onResultClick, className = '' }: StorySearchProps) {
   const {
     results,
@@ -330,10 +358,9 @@ export function StorySearch({ projectId, onResultClick, className = '' }: StoryS
                       </h3>
                       
                       {result.headline && (
-                        <div 
-                          className="text-muted-foreground text-sm mb-2 leading-relaxed"
-                          dangerouslySetInnerHTML={{ __html: result.headline }}
-                        />
+                        <div className="text-muted-foreground text-sm mb-2 leading-relaxed">
+                          {renderSafeHighlightedHeadline(result.headline)}
+                        </div>
                       )}
                       
                       <div className="flex items-center space-x-4 text-xs text-muted-foreground">

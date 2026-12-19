@@ -1,11 +1,12 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { Suspense, useState, useEffect, useRef } from 'react'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { toast } from 'react-hot-toast'
 import { StoryPrompt, getAlternateGentlePrompt, getNextPrompt } from '@saga/shared'
 import type { InterventionLevel } from '@saga/shared/types/agents'
+import { localizePath } from '@/lib/i18n/locale-path'
 import { RecorderHub } from '@/components/recording/RecorderHub'
 import { SmartRecorder } from '@/components/recording/SmartRecorder'
 import { RecordingRecoveryPanel, type RecoveredRecording } from '@/components/recording/RecordingRecoveryPanel'
@@ -30,7 +31,11 @@ type Stage = 'hub' | 'recording' | 'review' | 'textFallback' | 'submission'
 export default function ProjectRecordPage() {
   const params = useParams()
   const { user } = useAuthStore()
-  return <ScopedProjectRecordPage key={JSON.stringify([params.id,user?.id])} />
+  return (
+    <Suspense fallback={<div className="p-8 text-center">Loading...</div>}>
+      <ScopedProjectRecordPage key={JSON.stringify([params.id, user?.id])} />
+    </Suspense>
+  )
 }
 
 function ScopedProjectRecordPage() {
@@ -38,9 +43,13 @@ function ScopedProjectRecordPage() {
   const tf = useTranslations('recording.saveFlow')
   const params = useParams()
   const router = useRouter()
+  const searchParams = useSearchParams()
   const locale = useLocale()
   const { user } = useAuthStore()
   const projectId = params.id as string
+  const requestedPrompt = searchParams?.get('content')?.trim() || searchParams?.get('prompt')?.trim() || ''
+  const followupInteractionId = searchParams?.get('followup')?.trim() || undefined
+  const parentStoryId = searchParams?.get('parent')?.trim() || undefined
 
   // Flow State
   const [stage, setStage] = useState<Stage>('hub')
@@ -79,17 +88,27 @@ function ScopedProjectRecordPage() {
   const [savedStoryId, setSavedStoryId] = useState<string | null>(null)
   const [resonanceData, setResonanceData] = useState({ era: '1980s', count: 0 })
 
-  const withLocale = (path: string) => {
-    if (!path.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
 
   useEffect(() => {
-    // Load prompt
+    if (requestedPrompt) {
+      const zh = locale.toLowerCase().startsWith('zh')
+      setCurrentPrompt({
+        id: followupInteractionId ? `followup-${followupInteractionId}` : parentStoryId ? `parent-${parentStoryId}` : 'family-followup',
+        text: requestedPrompt,
+        category: 'family',
+        comfortTip: zh
+          ? '这是家人留下的追问，按你想起多少自然回答就好，不必完整复述。'
+          : 'A family member asked this gentle follow-up—share only what comes to mind naturally.',
+        facilitatorNote: zh
+          ? '可以先听一遍原故事，再把这段回答轻松接上。'
+          : 'Feel free to listen to the previous story first, or switch to a lighter question anytime.',
+      })
+      return
+    }
     const prompt = getNextPrompt()
     setCurrentPrompt(prompt)
-  }, [])
+  }, [requestedPrompt, followupInteractionId, parentStoryId, locale])
 
   useEffect(() => () => {
     interviewSessionRequestVersionRef.current += 1
@@ -276,7 +295,8 @@ function ScopedProjectRecordPage() {
         audio_duration: 0,
         happened_at: new Date(),
         recording_mode: 'chat',
-        is_public: false
+        is_public: false,
+        ...(followupInteractionId ? { followup_interaction_id: followupInteractionId } : {}),
       })
 
       if (!story) throw new Error('Failed to create story')
@@ -329,6 +349,16 @@ function ScopedProjectRecordPage() {
         {/* Stage: HUB */}
         {stage === 'hub' && (
           <div className="space-y-6">
+            {requestedPrompt && (
+              <div
+                role="status"
+                className="max-w-2xl mx-auto rounded-xl border border-sage-200 bg-sage-50 px-4 py-3 text-sm text-sage-800"
+              >
+                {locale.toLowerCase().startsWith('zh')
+                  ? '正在回答家人留下的追问问题'
+                  : 'Answering a family follow-up question'}
+              </div>
+            )}
             <RecordingRecoveryPanel projectId={projectId} userId={user?.id} onContinue={handleRecoveredRecording} />
             <RecorderHub
               onModeSelect={handleModeSelect}

@@ -1,6 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { InterventionLevel } from '@saga/shared/types/agents'
 
+const mockSearchParams = { value: new URLSearchParams() }
+jest.mock('next/navigation', () => ({
+  useParams: () => ({ id: 'test-project-id', locale: 'en' }),
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), prefetch: jest.fn(), back: jest.fn() }),
+  useSearchParams: () => mockSearchParams.value,
+}))
+
 jest.mock('next-intl', () => ({
   useLocale: () => 'en',
   useTranslations: (namespace: string) => (key: string) => {
@@ -85,6 +92,7 @@ jest.mock('@/stores/auth-store', () => ({
 
 describe('record page V1.8 recorder selection', () => {
   beforeEach(() => {
+    mockSearchParams.value = new URLSearchParams()
     mockCreateInterviewSession.mockReset()
     mockSmartRecorder.mockClear()
     mockRecoveryPanel.mockClear()
@@ -242,6 +250,42 @@ describe('record page V1.8 recorder selection', () => {
         transcript: 'This story was typed because browser microphone permission was denied.',
         audio_duration: 0,
         recording_mode: 'chat',
+      }))
+    })
+  })
+
+  it('pre-populates a family follow-up question from query params and passes followup_interaction_id on text save', async () => {
+    mockSearchParams.value = new URLSearchParams({
+      followup: 'int-42',
+      content: 'What did the school gate look like?',
+    })
+    mockCreateInterviewSession.mockResolvedValue({ id: 'interview-followup' })
+    mockCreateStory.mockResolvedValue({ id: 'story-followup' })
+    mockProcessStoryWithEditorAgent.mockResolvedValue({})
+    const Page = (await import('@/app/[locale]/dashboard/projects/[id]/record/page')).default
+
+    render(<Page />)
+    expect(await screen.findByText(/Answering a family follow-up question/i)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /start recording/i }))
+    await screen.findByTestId('smart-recorder')
+    expect(mockSmartRecorder).toHaveBeenLastCalledWith(expect.objectContaining({
+      promptText: 'What did the school gate look like?',
+    }))
+
+    const recorderProps = mockSmartRecorder.mock.lastCall?.[0] as { onError: (message: string) => void }
+    act(() => {
+      recorderProps.onError('Permission denied')
+    })
+
+    fireEvent.change(screen.getByLabelText(/story text/i), {
+      target: { value: 'There was a red brick pillar beside the school gate.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /save text story/i }))
+
+    await waitFor(() => {
+      expect(mockCreateStory).toHaveBeenCalledWith(expect.objectContaining({
+        followup_interaction_id: 'int-42',
       }))
     })
   })

@@ -331,4 +331,36 @@ describe('StorySearch', () => {
     // The highlighting is done via a function that wraps matching text in <mark> tags
     expect(screen.getByRole('heading', { name: 'Test Story with keyword' })).toBeInTheDocument()
   })
+
+  it('safely neutralizes XSS payloads in search result headlines while preserving highlights', () => {
+    const mockResults = [
+      {
+        story: {
+          id: 'xss-1',
+          projectId: 'test-project',
+          storytellerId: 'user-1',
+          title: 'Safe Story',
+          audioUrl: 'https://example.com/audio.mp3',
+          status: 'ready',
+          createdAt: '2023-01-01T00:00:00Z',
+          updatedAt: '2023-01-01T00:00:00Z'
+        },
+        rank: 0.9,
+        headline: '<img src=x onerror=alert(1)>A vivid <b>memory</b> from home'
+      }
+    ]
+
+    mockedUseSearch.mockReturnValue({
+      ...mockSearchHook,
+      results: mockResults,
+      query: 'memory'
+    })
+
+    const { container } = render(<StorySearch {...defaultProps} />)
+    expect(container.querySelector('img')).toBeNull()
+    const mark = container.querySelector('mark')
+    expect(mark).not.toBeNull()
+    expect(mark?.textContent).toBe('memory')
+    expect(container.textContent).toContain('<img src=x onerror=alert(1)>')
+  })
 })
