@@ -26,7 +26,7 @@ export function ResourceErrorAlert({
   // Locale-aware helper for links
   const params = useParams() as { locale?: string }
   const locale = typeof params?.locale === 'string' ? params.locale : 'en'
-  const withLocale = (path: string) => localizePath(path, locale)/${path}`}`
+  const withLocale = (path: string) => localizePath(path, locale)
 
   return (
     <div className={`bg-amber-50 border border-amber-200 rounded-lg p-4 ${className}`}>
