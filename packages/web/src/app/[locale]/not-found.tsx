@@ -6,13 +6,10 @@ import Link from 'next/link'
 import { Home, ArrowLeft } from 'lucide-react'
 import { useLocale } from 'next-intl'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 export default function NotFound() {
   const locale = useLocale()
-  const withLocale = (path: string) => {
-    if (!path.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
   return (
     <div className="min-h-screen bg-white flex items-center justify-center px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full text-center space-y-8">

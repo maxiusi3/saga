@@ -6,22 +6,20 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useNotifications } from '@/hooks/useNotifications'
 import { NotificationItem } from './NotificationItem'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { sagaDropdownPanel, sagaDropdownItem, sagaDropdownSeparator } from '@/components/shared/dropdown-styles'
 import { useLocale, useTranslations } from 'next-intl'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 interface NotificationDropdownProps {
   onClose: () => void
 }
 
 export function NotificationDropdown({ onClose }: NotificationDropdownProps) {
+  const router = useRouter()
   const locale = useLocale()
   const t = useTranslations('common.notifications')
-  const withLocale = (path: string) => {
-    if (!path || typeof path !== 'string') return path as any
-    if (!path.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
   const { 
     notifications, 
     unreadCount, 
@@ -38,7 +36,9 @@ export function NotificationDropdown({ onClose }: NotificationDropdownProps) {
 
   const handleNotificationClick = (actionUrl?: string) => {
     if (actionUrl) {
-      window.location.href = withLocale(actionUrl)
+      const target = withLocale(actionUrl)
+      if (target.startsWith('/')) router.push(target)
+      else window.location.href = target
     }
     onClose()
   }

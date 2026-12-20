@@ -21,6 +21,7 @@ import {
 import Link from 'next/link'
 import { useLocale } from 'next-intl'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 interface ProjectMember {
   id: string
   name: string
@@ -68,7 +69,7 @@ export function EnhancedProjectCard({
   onArchiveProject
 }: EnhancedProjectCardProps) {
   const locale = useLocale()
-  const withLocale = (path: string) => `/${locale}${path}`
+  const withLocale = (path: string) => localizePath(path, locale)
   const displayMembers = members.slice(0, 4)
   const remainingMembers = Math.max(0, members.length - 4)
 

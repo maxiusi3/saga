@@ -25,6 +25,7 @@ import {
   CheckCircle
 } from 'lucide-react';
 
+import { localizePath } from '@/lib/i18n/locale-path';
 interface FAQItem {
   id: string;
   question: string;
@@ -55,12 +56,7 @@ export function SubscriptionHelpCenter({
 
   // 本地 withLocale，保证「快速链接」跳转带语言前缀（支持所有配置的语言）
   const locale = useLocale();
-  const withLocale = (path: string) => {
-    if (!path || typeof path !== 'string') return path as any;
-    const sanitized = path.startsWith('/') ? path : `/${path}`;
-    if (sanitized === `/${locale}` || sanitized.startsWith(`/${locale}/`)) return sanitized;
-    return `/${locale}${sanitized}`;
-  };
+  const withLocale = (path: string) => localizePath(path, locale);
 
   const faqItems: FAQItem[] = [
     {

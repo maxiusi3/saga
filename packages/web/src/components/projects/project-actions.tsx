@@ -33,6 +33,7 @@ import {
 import Link from 'next/link'
 import { useLocale } from 'next-intl'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 interface ProjectActionsProps {
   projectId: string
   projectName: string
@@ -67,12 +68,7 @@ export function ProjectActions({
   size = 'sm'
 }: ProjectActionsProps) {
   const locale = useLocale()
-  const withLocale = (path: string) => {
-    if (!path || typeof path !== 'string') return path as any
-    if (!path.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
   const [isArchiving, setIsArchiving] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [showArchiveDialog, setShowArchiveDialog] = useState(false)

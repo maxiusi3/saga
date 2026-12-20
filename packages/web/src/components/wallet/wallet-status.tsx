@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import api from '@/lib/api'
 import type { UserResourceWallet } from '@saga/shared/types'
+import { localizePath } from '@/lib/i18n/locale-path'
 type WalletView = Pick<UserResourceWallet, 'projectVouchers' | 'facilitatorSeats' | 'storytellerSeats'>
 
 interface WalletStatusProps {
@@ -21,12 +22,7 @@ export function WalletStatus({ showDetails = false, className = '' }: WalletStat
   const locale = useLocale()
   const tDashboard = useTranslations('dashboard')
   const tActions = useTranslations('common.actions')
-  const withLocale = (path: string) => {
-    if (!path || typeof path !== 'string') return path as any
-    const sanitized = path.startsWith('/') ? path : `/${path}`
-    if (sanitized === `/${locale}` || sanitized.startsWith(`/${locale}/`)) return sanitized
-    return `/${locale}${sanitized}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
 
   useEffect(() => {
     fetchWalletStatus()
@@ -210,12 +206,7 @@ export function InsufficientResourcesAlert({
 }) {
   const locale = useLocale()
   const tDashboard = useTranslations('dashboard')
-  const withLocale = (path: string) => {
-    if (!path || typeof path !== 'string') return path as any
-    const sanitized = path.startsWith('/') ? path : `/${path}`
-    if (sanitized === `/${locale}` || sanitized.startsWith(`/${locale}/`)) return sanitized
-    return `/${locale}${sanitized}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
   const metricKey = resourceType === 'projectVouchers'
     ? 'projectVouchers'
     : resourceType === 'facilitatorSeats'

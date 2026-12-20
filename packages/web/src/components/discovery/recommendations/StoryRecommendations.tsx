@@ -7,7 +7,9 @@ import { Button } from '../../ui/button';
 import { useRecommendations } from '../../../hooks/use-recommendations';
 import { format, parseISO } from 'date-fns';
 import { useLocale } from 'next-intl';
+import { useRouter } from 'next/navigation';
 
+import { localizePath } from '@/lib/i18n/locale-path';
 interface StoryRecommendationsProps {
   projectId?: string;
   limit?: number;
@@ -20,12 +22,8 @@ export function StoryRecommendations({
   className = '' 
 }: StoryRecommendationsProps) {
   const locale = useLocale();
-  const withLocale = (path: string) => {
-    if (!path || typeof path !== 'string') return path as any;
-    if (!path.startsWith('/')) return path;
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path;
-    return `/${locale}${path}`;
-  };
+  const router = useRouter();
+  const withLocale = (path: string) => localizePath(path, locale);
   const [dismissedStories, setDismissedStories] = useState<Set<string>>(new Set());
   
   const {
@@ -42,8 +40,10 @@ export function StoryRecommendations({
 
   const handleStoryClick = async (storyId: string) => {
     await trackInteraction(storyId, 'click');
-    // Navigate to story detail page
-    window.location.href = withLocale(`/dashboard/stories/${storyId}`);
+    const target = projectId
+      ? `/dashboard/projects/${projectId}/stories/${storyId}`
+      : `/dashboard/stories/${storyId}`;
+    router.push(withLocale(target));
   };
 
   const handleDismiss = async (storyId: string) => {

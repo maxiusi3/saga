@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import { useOnboarding } from '@/hooks/use-onboarding'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 interface OnboardingHintsProps {
   className?: string
 }
@@ -14,11 +15,7 @@ interface OnboardingHintsProps {
 export function OnboardingHints({ className = '' }: OnboardingHintsProps) {
   const locale = useLocale()
   const t = useTranslations('onboarding.hints')
-  const withLocale = (path: string) => {
-    if (!path.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
   const { shouldShowOnboardingHints, getNextAction, getProgress, isOnboardingComplete } = useOnboarding()
   const [isDismissed, setIsDismissed] = useState(false)
 
@@ -179,11 +176,7 @@ export function QuickActionCard({
   variant?: 'default' | 'primary' | 'success'
 }) {
   const locale = useLocale()
-  const withLocale = (path: string) => {
-    if (!path.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
   const getVariantStyles = () => {
     switch (variant) {
       case 'primary':
@@ -240,11 +233,7 @@ export function OnboardingEmptyState({
   userRole: 'facilitator' | 'storyteller' 
 }) {
   const locale = useLocale()
-  const withLocale = (path: string) => {
-    if (!path.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
 
   if (userRole === 'facilitator') {
     return (

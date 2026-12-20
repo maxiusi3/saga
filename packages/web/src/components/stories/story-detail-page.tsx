@@ -32,6 +32,7 @@ import {
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 interface Story {
   id: string
   title: string
@@ -112,12 +113,7 @@ export function StoryDetailPage({
   // locale-aware 链接助手
   const params = useParams()
   const locale = (params?.locale as string) || ''
-  const withLocale = (path: string) => {
-    const sanitized = path.startsWith('/') ? path : `/${path}`
-    const hasLocale = /^\/(en|zh|fr|es)(\/|$)/.test(sanitized)
-    if (!locale || hasLocale) return sanitized
-    return `/${locale}${sanitized}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
 
   const primaryPhoto = story.photos.find(p => p.isPrimary) || story.photos[0]
 

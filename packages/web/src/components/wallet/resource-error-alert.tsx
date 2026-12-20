@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { ResourceValidationError, ResourceValidationService } from '@/lib/resource-validation'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 interface ResourceErrorAlertProps {
   errors: ResourceValidationError[]
   title?: string
@@ -25,7 +26,7 @@ export function ResourceErrorAlert({
   // Locale-aware helper for links
   const params = useParams() as { locale?: string }
   const locale = typeof params?.locale === 'string' ? params.locale : 'en'
-  const withLocale = (path: string) => `/${locale}${path.startsWith('/') ? path : `/${path}`}`
+  const withLocale = (path: string) => localizePath(path, locale)/${path}`}`
 
   return (
     <div className={`bg-amber-50 border border-amber-200 rounded-lg p-4 ${className}`}>

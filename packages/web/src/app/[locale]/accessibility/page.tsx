@@ -9,13 +9,10 @@ import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { AccessibilitySettingsComponent } from '@/components/accessibility/accessibility-settings'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 export default function AccessibilityPage() {
   const locale = useLocale()
-  const withLocale = (path: string) => {
-    if (!path.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto px-4 py-8 max-w-4xl">

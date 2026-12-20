@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import { ResourceValidationError, ResourceValidationService } from '@/lib/resource-validation'
 import type { UserResourceWallet } from '@saga/shared/types'
+import { localizePath } from '@/lib/i18n/locale-path'
 type WalletView = Pick<UserResourceWallet, 'projectVouchers' | 'facilitatorSeats' | 'storytellerSeats'>
 
 interface PurchasePromptProps {
@@ -25,11 +26,7 @@ export function PurchasePrompt({
   const locale = useLocale()
   const tDashboard = useTranslations('dashboard')
   const tWallet = useTranslations('dashboard.wallet')
-  const withLocale = (path: string) => {
-    if (!path.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
   const [dismissed, setDismissed] = useState(false)
 
   if (dismissed || !wallet) return null

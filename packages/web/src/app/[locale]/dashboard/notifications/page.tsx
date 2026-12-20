@@ -11,16 +11,15 @@ import { useNotifications } from '@/hooks/useNotifications'
 import { NotificationItem } from '@/components/notifications/NotificationItem'
 import { getNotificationDisplayInfo, SagaNotificationType } from '@saga/shared'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 export default function NotificationsPage() {
+  const router = useRouter()
   const locale = useLocale()
   const t = useTranslations('notifications-page')
-  const withLocale = (path: string) => {
-    if (!path?.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
   const { 
     notifications, 
     unreadCount, 
@@ -49,7 +48,8 @@ export default function NotificationsPage() {
   const handleNotificationClick = (actionUrl?: string) => {
     if (actionUrl) {
       const target = actionUrl.startsWith('/') ? withLocale(actionUrl) : actionUrl
-      window.location.href = target
+      if (target.startsWith('/')) router.push(target)
+      else window.location.href = target
     }
   }
 

@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Mic, MessageCircle, Calendar } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 interface StoryTimelineProps {
   projectId: string
   className?: string
@@ -28,12 +29,7 @@ export function StoryTimeline({ projectId, className = '' }: StoryTimelineProps)
   const params = useParams()
   const locale = (params?.locale as string) || ''
 
-  const withLocale = (path: string) => {
-    const sanitized = path.startsWith('/') ? path : `/${path}`
-    const hasLocale = /^\/(en|zh|zh-CN|zh-TW|fr|es)(\/|$)/.test(sanitized)
-    if (!locale || hasLocale) return sanitized
-    return `/${locale}${sanitized}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
 
   const updateFilters = (newFilters: Partial<DiscoveryFilters>) => {
     setFilters(prev => ({ ...prev, ...newFilters }))

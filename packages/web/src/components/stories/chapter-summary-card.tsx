@@ -5,6 +5,7 @@ import { useLocale } from 'next-intl'
 import type { ChapterSummary } from '@saga/shared'
 import { formatRelativeTime } from '@/lib/utils'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 interface ChapterSummaryCardProps {
   chapter: ChapterSummary
   projectId: string
@@ -13,7 +14,7 @@ interface ChapterSummaryCardProps {
 
 export function ChapterSummaryCard({ chapter, projectId, onDelete }: ChapterSummaryCardProps) {
   const locale = useLocale()
-  const withLocale = (path: string) => `/${locale}${path}`
+  const withLocale = (path: string) => localizePath(path, locale)
 
   return (
     <article className="rounded-lg border border-primary/20 bg-gradient-to-r from-primary/5 to-secondary/5 p-6 shadow-sm">

@@ -7,6 +7,7 @@ import { AlertTriangle, RefreshCw, Home } from 'lucide-react'
 import Link from 'next/link'
 import { useLocale } from 'next-intl'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 export default function Error({
   error,
   reset,
@@ -15,11 +16,7 @@ export default function Error({
   reset: () => void
 }) {
   const locale = useLocale()
-  const withLocale = (path: string) => {
-    if (!path.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
   useEffect(() => {
     // Log the error to an error reporting service
     console.error('Application error:', error)

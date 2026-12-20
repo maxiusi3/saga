@@ -9,6 +9,7 @@ import { Wallet, Plus, AlertCircle, Crown } from 'lucide-react'
 import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 interface ResourceWallet {
   projectVouchers: number
   facilitatorSeats: number
@@ -36,11 +37,7 @@ export function WelcomeHeader({
 }: WelcomeHeaderProps) {
   const locale = useLocale()
   const t = useTranslations('dashboard.welcomeHeader')
-  const withLocale = (path: string) => {
-    if (!path.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
   const hasLowResources = resourceWallet.projectVouchers < 1 || 
                          resourceWallet.facilitatorSeats < 1 || 
                          resourceWallet.storytellerSeats < 1

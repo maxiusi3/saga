@@ -11,6 +11,7 @@ import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import { settingsService } from '@/services/settings-service'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 interface ResourceSeat {
   type: 'project' | 'facilitator' | 'storyteller'
   available: number
@@ -29,11 +30,7 @@ interface ResourceWalletState {
 export default function ResourcesPage() {
   const locale = useLocale()
   const t = useTranslations('resources')
-  const withLocale = (path: string) => {
-    if (!path.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
   const [wallet, setWallet] = useState<ResourceWalletState | null>(null)
   const [loading, setLoading] = useState(true)
 

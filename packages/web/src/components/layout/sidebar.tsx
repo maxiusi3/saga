@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { useLocale } from 'next-intl'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 const navigation = [
   {
     name: 'Dashboard',
@@ -58,12 +59,7 @@ const navigation = [
 export function Sidebar() {
   const pathname = usePathname()
   const locale = useLocale()
-  const withLocale = (path: string) => {
-    if (!path || typeof path !== 'string') return path as any
-    if (!path.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
 
   return (
     <div className="hidden lg:flex lg:flex-shrink-0">

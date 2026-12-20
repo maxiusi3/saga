@@ -389,4 +389,24 @@ test('layout and navigation reuse canonical 8-locale localizePath helper without
       `${file} must not hardcode a truncated 3-locale subset`,
     )
   }
+
+  const uiFiles = [
+    ...walkFiles(
+      path.join(rootDir, 'packages/web/src/app'),
+      (f) => /\.(ts|tsx)$/.test(f) && !f.includes('__tests__') && !f.endsWith('.test.ts') && !f.endsWith('.test.tsx'),
+    ),
+    ...walkFiles(
+      path.join(rootDir, 'packages/web/src/components'),
+      (f) => /\.(ts|tsx)$/.test(f) && !f.includes('__tests__') && !f.endsWith('.test.ts') && !f.endsWith('.test.tsx'),
+    ),
+  ]
+  for (const file of uiFiles) {
+    const relative = rel(file)
+    const content = fs.readFileSync(file, 'utf8')
+    assert.doesNotMatch(
+      content,
+      /const withLocale = \(path: string\) => \{/,
+      `${relative} must delegate withLocale to localizePath instead of defining a custom multi-line helper`,
+    )
+  }
 })

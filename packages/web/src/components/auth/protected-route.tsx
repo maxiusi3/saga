@@ -5,6 +5,7 @@ import { useRouter, usePathname } from 'next/navigation'
 import { useAuthStore } from '@/stores/auth-store'
 import { Loading } from '@/components/ui/loading'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 interface ProtectedRouteProps {
   children: React.ReactNode
   requireAuth?: boolean
@@ -26,11 +27,7 @@ export function ProtectedRoute({
     return supported.includes(first) ? first : 'en'
   }
 
-  const withLocale = (path: string) => {
-    const locale = getLocaleFromPath()
-    const normalized = path.startsWith('/') ? path : `/${path}`
-    return `/${locale}${normalized}`
-  }
+  const withLocale = (path: string) => localizePath(path, getLocaleFromPath())
 
   useEffect(() => {
     if (!isLoading) {
@@ -99,11 +96,7 @@ export function useRequireAuth(redirectTo = '/auth/signin') {
     return supported.includes(first) ? first : 'en'
   }
 
-  const withLocale = (path: string) => {
-    const locale = getLocaleFromPath()
-    const normalized = path.startsWith('/') ? path : `/${path}`
-    return `/${locale}${normalized}`
-  }
+  const withLocale = (path: string) => localizePath(path, getLocaleFromPath())
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {

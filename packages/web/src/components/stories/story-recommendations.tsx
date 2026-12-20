@@ -7,6 +7,7 @@ import { StoryRecommendation } from '@saga/shared'
 import { useStoryRecommendations } from '@/hooks/use-story-discovery'
 import { formatRelativeTime } from '@/lib/utils'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 interface StoryRecommendationsProps {
   projectId: string
   limit?: number
@@ -19,12 +20,7 @@ export function StoryRecommendations({
   className = '' 
 }: StoryRecommendationsProps) {
   const locale = useLocale()
-  const withLocale = (path: string) => {
-    if (!path || typeof path !== 'string') return path as any
-    if (!path.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
   const { recommendations, isLoading, error, refetch } = useStoryRecommendations(projectId, limit)
   const [expandedReasons, setExpandedReasons] = useState<Set<string>>(new Set())
 

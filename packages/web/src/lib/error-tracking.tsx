@@ -1,4 +1,5 @@
-import React from 'react';
+import React from 'react'
+import { isSupportedLocale, localizePath } from '@/lib/i18n/locale-path';
 
 export interface ErrorContext {
   userId?: string;
@@ -215,14 +216,12 @@ class ErrorBoundary extends React.Component<
 // Default error fallback component
 function DefaultErrorFallback({ error, resetError }: { error: Error; resetError: () => void }) {
   const withCurrentLocale = (path: string) => {
-    const normalized = path.startsWith('/') ? path : `/${path}`
     try {
       const pathname = window.location.pathname || '/'
       const first = (pathname.split('/')[1] || '').trim()
-      const supported = ['en', 'zh', 'fr', 'es', 'zh-CN', 'zh-TW']
-      return supported.includes(first) ? `/${first}${normalized}` : normalized
+      return isSupportedLocale(first) ? localizePath(path, first) : localizePath(path)
     } catch {
-      return normalized
+      return localizePath(path)
     }
   }
   return (

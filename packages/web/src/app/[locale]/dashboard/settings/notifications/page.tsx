@@ -13,6 +13,7 @@ import { toast } from 'react-hot-toast'
 import Link from 'next/link'
 import { useLocale } from 'next-intl'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 const notificationTypes: { type: SagaNotificationType; title: string; description: string }[] = [
   {
     type: 'new_story',
@@ -48,11 +49,7 @@ const notificationTypes: { type: SagaNotificationType; title: string; descriptio
 
 export default function NotificationSettingsPage() {
   const locale = useLocale()
-  const withLocale = (path: string) => {
-    if (!path.startsWith('/')) return path
-    if (path === `/${locale}` || path.startsWith(`/${locale}/`)) return path
-    return `/${locale}${path}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
   const { settings, loading, error, updateSetting } = useNotificationSettings()
   const [localSettings, setLocalSettings] = useState<Record<string, { enabled: boolean; emailEnabled: boolean }>>({})
   const [saving, setSaving] = useState(false)

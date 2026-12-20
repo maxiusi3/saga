@@ -15,15 +15,13 @@ import { projectService } from '@/lib/projects'
 import { trackFunnelEvent } from '@/lib/analytics'
 import { toast } from 'react-hot-toast'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 export default function CreateProjectPage() {
   const t = useTranslations('create-project')
   const router = useRouter()
   const params = useParams()
   const locale = (params?.locale as string) || 'en'
-  const withLocale = (path: string) => {
-    const normalized = path.startsWith('/') ? path : `/${path}`
-    return `/${locale}${normalized}`
-  }
+  const withLocale = (path: string) => localizePath(path, locale)
   const { user } = useAuthStore()
   const submitting = useRef(false)
   const [error, setError] = useState<string | null>(null)

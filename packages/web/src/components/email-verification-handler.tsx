@@ -6,6 +6,7 @@ import { createClientSupabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/auth-store'
 import { toast } from 'react-hot-toast'
 
+import { localizePath } from '@/lib/i18n/locale-path'
 function EmailVerificationContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -19,11 +20,7 @@ function EmailVerificationContent() {
     return supported.includes(first) ? first : 'en'
   }
 
-  const withLocale = (path: string) => {
-    const locale = getLocaleFromPath()
-    const normalized = path.startsWith('/') ? path : `/${path}`
-    return `/${locale}${normalized}`
-  }
+  const withLocale = (path: string) => localizePath(path, getLocaleFromPath())
 
   useEffect(() => {
     const handleEmailVerification = async () => {
