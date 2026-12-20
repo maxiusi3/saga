@@ -7,6 +7,7 @@ import { toast } from 'react-hot-toast'
 import { StoryPrompt, getAlternateGentlePrompt, getNextPrompt } from '@saga/shared'
 import type { InterventionLevel } from '@saga/shared/types/agents'
 import { localizePath } from '@/lib/i18n/locale-path'
+import { getRecordingCopy } from '@/lib/i18n/memoir-recording-copy'
 import { RecorderHub } from '@/components/recording/RecorderHub'
 import { SmartRecorder } from '@/components/recording/SmartRecorder'
 import { RecordingRecoveryPanel, type RecoveredRecording } from '@/components/recording/RecordingRecoveryPanel'
@@ -45,6 +46,7 @@ function ScopedProjectRecordPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const locale = useLocale()
+  const copy = getRecordingCopy(locale)
   const { user } = useAuthStore()
   const projectId = params.id as string
   const requestedPrompt = searchParams?.get('content')?.trim() || searchParams?.get('prompt')?.trim() || ''
@@ -92,26 +94,21 @@ function ScopedProjectRecordPage() {
 
   useEffect(() => {
     if (requestedPrompt) {
-      const zh = locale.toLowerCase().startsWith('zh')
       setCurrentPrompt({
         id: followupInteractionId ? `followup-${followupInteractionId}` : parentStoryId ? `parent-${parentStoryId}` : 'family-followup',
         text: requestedPrompt,
-        chapter: zh ? '家庭追问' : 'Family Follow-Up',
+        chapter: copy.followUpChapter,
         chapterNumber: 0,
         category: 'family',
         estimatedTime: 3,
-        comfortTip: zh
-          ? '这是家人留下的追问，按你想起多少自然回答就好，不必完整复述。'
-          : 'A family member asked this gentle follow-up—share only what comes to mind naturally.',
-        facilitatorNote: zh
-          ? '可以先听一遍原故事，再把这段回答轻松接上。'
-          : 'Feel free to listen to the previous story first, or switch to a lighter question anytime.',
+        comfortTip: copy.followUpComfortTip,
+        facilitatorNote: copy.followUpFacilitatorNote,
       })
       return
     }
     const prompt = getNextPrompt()
     setCurrentPrompt(prompt)
-  }, [requestedPrompt, followupInteractionId, parentStoryId, locale])
+  }, [requestedPrompt, followupInteractionId, parentStoryId, copy.followUpChapter, copy.followUpComfortTip, copy.followUpFacilitatorNote])
 
   useEffect(() => () => {
     interviewSessionRequestVersionRef.current += 1
@@ -334,7 +331,7 @@ function ScopedProjectRecordPage() {
     }, 1000)
   }
 
-  if (!currentPrompt) return <div className="p-8 text-center">Loading...</div>
+  if (!currentPrompt) return <div className="p-8 text-center">{copy.loading}</div>
 
   return (
     <div className="min-h-screen bg-stone-50 dark:bg-stone-950 p-4 md:p-8">
@@ -345,7 +342,7 @@ function ScopedProjectRecordPage() {
             onClick={handleReturnToHub}
             className="mb-6 text-sm text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 flex items-center gap-2"
           >
-            ← Back to Mode Selection
+            {copy.backToModeSelection}
           </button>
         )}
 
@@ -357,13 +354,12 @@ function ScopedProjectRecordPage() {
                 role="status"
                 className="max-w-2xl mx-auto rounded-xl border border-sage-200 bg-sage-50 px-4 py-3 text-sm text-sage-800"
               >
-                {locale.toLowerCase().startsWith('zh')
-                  ? '正在回答家人留下的追问问题'
-                  : 'Answering a family follow-up question'}
+                {copy.answeringFollowUpBanner}
               </div>
             )}
             <RecordingRecoveryPanel projectId={projectId} userId={user?.id} onContinue={handleRecoveredRecording} />
             <RecorderHub
+              locale={locale}
               onModeSelect={handleModeSelect}
               interventionLevel={interventionLevel}
               onInterventionLevelChange={setInterventionLevel}
@@ -409,15 +405,15 @@ function ScopedProjectRecordPage() {
           <Card className="max-w-2xl mx-auto p-6 space-y-6 bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-800">
             <div className="space-y-2">
               <h2 className="text-2xl font-serif font-medium text-stone-800 dark:text-stone-100">
-                Write this story instead
+                {copy.textFallbackHeading}
               </h2>
               <p className="text-sm text-stone-500 dark:text-stone-400">
-                {recorderError ? `Recording could not start: ${recorderError}` : 'Recording could not start in this browser.'}
+                {recorderError ? `${copy.textFallbackErrorPrefix}${recorderError}` : copy.textFallbackDefaultError}
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="text-story-title">Title</Label>
+              <Label htmlFor="text-story-title">{copy.textFallbackTitleLabel}</Label>
               <Input
                 id="text-story-title"
                 value={textStoryTitle}
@@ -427,7 +423,7 @@ function ScopedProjectRecordPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="text-story-content">Story text</Label>
+              <Label htmlFor="text-story-content">{copy.textFallbackContentLabel}</Label>
               <Textarea
                 id="text-story-content"
                 value={textStoryContent}
@@ -445,7 +441,7 @@ function ScopedProjectRecordPage() {
                 onClick={handleReturnToHub}
                 disabled={isSubmitting}
               >
-                Back
+                {copy.textFallbackBack}
               </Button>
               <Button
                 type="button"
@@ -453,7 +449,7 @@ function ScopedProjectRecordPage() {
                 onClick={handleSaveTextStory}
                 disabled={isSubmitting || textStoryContent.trim().length === 0}
               >
-                {isSubmitting ? 'Saving...' : 'Save text story'}
+                {isSubmitting ? copy.textFallbackSaving : copy.textFallbackSave}
               </Button>
             </div>
           </Card>
@@ -494,7 +490,7 @@ function ScopedProjectRecordPage() {
                   trackFunnelEvent('second_story_started', { projectId, locale, source: 'post_save_receipt' })
                 }}
               >
-                {locale.toLowerCase().startsWith('zh') ? '继续录下一段故事' : 'Record another story'}
+                {copy.recordAnotherStory}
               </Button>
             </>}
           </Card>}

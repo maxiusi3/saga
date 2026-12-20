@@ -12,13 +12,14 @@ import { storyService } from '@/lib/stories'
 import type { MemoirStoryItem } from '@/lib/memoir-book'
 import { useAuthStore } from '@/stores/auth-store'
 import { localizePath } from '@/lib/i18n/locale-path'
+import { getMemoirCopy } from '@/lib/i18n/memoir-recording-copy'
 
 export default function ProjectMemoirPage() {
   const params = useParams()
   const locale = useLocale()
+  const copy = getMemoirCopy(locale)
   const { user } = useAuthStore()
   const projectId = params.id as string
-  const zh = locale.toLowerCase().startsWith('zh')
 
   const [project, setProject] = useState<ProjectWithMembers | null>(null)
   const [stories, setStories] = useState<MemoirStoryItem[]>([])
@@ -30,7 +31,7 @@ export default function ProjectMemoirPage() {
     const loadMemoir = async () => {
       if (!user?.id) {
         if (active) {
-          setError(zh ? '请先登录后阅读家族回忆录。' : 'Please sign in to read this family memoir.')
+          setError(copy.signInRequired)
           setLoading(false)
         }
         return
@@ -42,7 +43,7 @@ export default function ProjectMemoirPage() {
         const target = (userProjects || []).find((item) => item.id === projectId) ?? null
         if (!target) {
           if (active) {
-            setError(zh ? '未找到该项目或暂无访问权限。' : 'Project not found or access denied.')
+            setError(copy.notFoundOrDenied)
             setLoading(false)
           }
           return
@@ -53,7 +54,7 @@ export default function ProjectMemoirPage() {
         setStories((projectStories || []) as MemoirStoryItem[])
       } catch {
         if (active) {
-          setError(zh ? '加载回忆录失败，请刷新重试。' : 'Failed to load the family memoir.')
+          setError(copy.loadFailed)
         }
       } finally {
         if (active) setLoading(false)
@@ -64,7 +65,7 @@ export default function ProjectMemoirPage() {
     return () => {
       active = false
     }
-  }, [projectId, user?.id, zh])
+  }, [projectId, user?.id, copy.signInRequired, copy.notFoundOrDenied, copy.loadFailed])
 
   if (loading) {
     return (
@@ -82,11 +83,11 @@ export default function ProjectMemoirPage() {
     return (
       <div className="min-h-screen bg-parchment-100 px-6 py-20 text-center space-y-4">
         <h1 className="font-serif text-2xl font-bold text-stone-900">
-          {error || (zh ? '未找到项目' : 'Project not found')}
+          {error || copy.projectNotFound}
         </h1>
         <Button asChild variant="outline">
           <Link href={localizePath('/dashboard', locale)}>
-            {zh ? '返回工作台' : 'Back to Dashboard'}
+            {copy.backToDashboard}
           </Link>
         </Button>
       </div>

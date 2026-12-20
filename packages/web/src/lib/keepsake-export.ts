@@ -1,3 +1,5 @@
+import { getMemoirCopy } from '@/lib/i18n/memoir-recording-copy'
+
 export interface KeepsakeChapterInput {
   id: string
   title: string
@@ -54,8 +56,9 @@ export function formatFamilyShareMessage(
   locale: string,
   shareUrl?: string,
 ): string {
-  const zh = isZh(locale)
-  const lines: string[] = [story.title.trim() || (zh ? '家庭故事' : 'Family Story')]
+  const copy = getMemoirCopy(locale)
+  const zh = locale.toLowerCase().startsWith('zh')
+  const lines: string[] = [story.title.trim() || copy.defaultStoryTitle]
 
   const metaParts = [story.storytellerLabel?.trim(), story.happenedAt ? formatDisplayDate(story.happenedAt, locale) : '']
     .filter((item): item is string => Boolean(item))
@@ -72,35 +75,30 @@ export function formatFamilyShareMessage(
   }
 
   if (shareUrl?.trim()) {
-    lines.push('', zh ? `查看与收听：${shareUrl.trim()}` : `Read & listen: ${shareUrl.trim()}`)
+    lines.push('', `${copy.readAndListenPrefix}${shareUrl.trim()}`)
   }
 
   return lines.join('\n')
 }
 
 export function buildStandaloneKeepsakeHtml(input: StandaloneKeepsakeHtmlInput): string {
-  const zh = isZh(input.locale)
+  const copy = getMemoirCopy(input.locale)
   const langAttr = escapeKeepsakeHtml(input.locale || 'en')
-  const safeTitle = escapeKeepsakeHtml(input.bookTitle || (zh ? '家族故事纪念册' : 'Family Story Keepsake'))
+  const safeTitle = escapeKeepsakeHtml(input.bookTitle || copy.defaultBookTitle)
   const safeSubtitle = input.subtitle ? escapeKeepsakeHtml(input.subtitle) : ''
   const exportedDate = formatDisplayDate(input.exportedAt ?? new Date().toISOString(), input.locale)
   const safeExportedDate = escapeKeepsakeHtml(exportedDate)
-  const safeFooter = escapeKeepsakeHtml(
-    input.footerNote ??
-      (zh
-        ? '本纪念册由 UR Saga 生成，可离线保存、打印或装订为 PDF。'
-        : 'Generated with UR Saga. Self-contained for offline reading, printing, or saving as PDF.'),
-  )
+  const safeFooter = escapeKeepsakeHtml(input.footerNote ?? copy.defaultFooterNote)
 
   const tocHtml =
     input.chapters.length > 1
-      ? `<nav class="toc" aria-label="${zh ? '目录' : 'Table of contents'}">
-      <h2>${zh ? '目录' : 'Contents'}</h2>
+      ? `<nav class="toc" aria-label="${escapeKeepsakeHtml(copy.contents)}">
+      <h2>${escapeKeepsakeHtml(copy.contents)}</h2>
       <ol>
         ${input.chapters
           .map(
             (chapter, index) => `<li><a href="#chapter-${index + 1}">${escapeKeepsakeHtml(
-              chapter.title || (zh ? `故事 ${index + 1}` : `Story ${index + 1}`),
+              chapter.title || copy.untitledStory,
             )}</a>${
               chapter.chapterHeading
                 ? `<span class="toc-meta">${escapeKeepsakeHtml(chapter.chapterHeading)}</span>`
@@ -114,9 +112,7 @@ export function buildStandaloneKeepsakeHtml(input: StandaloneKeepsakeHtmlInput):
 
   const chaptersHtml = input.chapters
     .map((chapter, index) => {
-      const chapterTitle = escapeKeepsakeHtml(
-        chapter.title || (zh ? `故事 ${index + 1}` : `Story ${index + 1}`),
-      )
+      const chapterTitle = escapeKeepsakeHtml(chapter.title || copy.untitledStory)
       const metaItems: string[] = []
       if (chapter.storytellerLabel) metaItems.push(escapeKeepsakeHtml(chapter.storytellerLabel))
       if (chapter.happenedAt) metaItems.push(escapeKeepsakeHtml(formatDisplayDate(chapter.happenedAt, input.locale)))
@@ -125,7 +121,7 @@ export function buildStandaloneKeepsakeHtml(input: StandaloneKeepsakeHtmlInput):
       const followUpsHtml =
         chapter.followUpQuestions && chapter.followUpQuestions.length > 0
           ? `<div class="followups">
-          <h4>${zh ? '可以继续追问的问题' : 'Questions for the Next Conversation'}</h4>
+          <h4>${escapeKeepsakeHtml(copy.nextQuestionsHeading)}</h4>
           <ul>
             ${chapter.followUpQuestions.map((q) => `<li>${escapeKeepsakeHtml(q)}</li>`).join('\n            ')}
           </ul>
@@ -136,28 +132,26 @@ export function buildStandaloneKeepsakeHtml(input: StandaloneKeepsakeHtmlInput):
       <div class="chapter-kicker">${
         chapter.chapterHeading
           ? escapeKeepsakeHtml(chapter.chapterHeading)
-          : zh
-            ? `第 ${index + 1} 篇`
-            : `Chapter ${index + 1}`
+          : escapeKeepsakeHtml(copy.chapterKicker(index + 1))
       }</div>
       <h3>${chapterTitle}</h3>
       ${metaItems.length > 0 ? `<p class="meta">${metaItems.join(' · ')}</p>` : ''}
       ${
         chapter.prompt
-          ? `<p class="prompt"><strong>${zh ? '当时的问题：' : 'Prompt: '}</strong>${escapeKeepsakeHtml(chapter.prompt)}</p>`
+          ? `<p class="prompt"><strong>${escapeKeepsakeHtml(copy.promptPrefix)}</strong>${escapeKeepsakeHtml(chapter.prompt)}</p>`
           : ''
       }
       ${
         chapter.summary
           ? `<section class="summary-box">
-          <h4>${zh ? '整理摘要' : 'Edited Summary'}</h4>
+          <h4>${escapeKeepsakeHtml(copy.editedSummary)}</h4>
           <p>${escapeKeepsakeHtml(chapter.summary)}</p>
         </section>`
           : ''
       }
       ${chapter.comfortNote ? `<blockquote class="reflection">${escapeKeepsakeHtml(chapter.comfortNote)}</blockquote>` : ''}
       <section class="transcript-box">
-        <h4>${zh ? '原始口述记录' : 'Original Spoken Transcript'}</h4>
+        <h4>${escapeKeepsakeHtml(copy.originalTranscriptLabel)}</h4>
         <div class="transcript">${escapeKeepsakeHtml(chapter.transcript || '')}</div>
       </section>
       ${followUpsHtml}
@@ -340,13 +334,13 @@ export function buildStandaloneKeepsakeHtml(input: StandaloneKeepsakeHtmlInput):
 <body>
   <div class="book">
     <div class="toolbar no-print">
-      <button type="button" class="print-btn" onclick="window.print()">${zh ? '打印 / 保存为 PDF' : 'Print / Save as PDF'}</button>
+      <button type="button" class="print-btn" onclick="window.print()">${escapeKeepsakeHtml(copy.printPdf)}</button>
     </div>
     <header class="cover">
-      <div class="cover-label">${zh ? '家族声音纪念册' : 'Family Voice Keepsake'}</div>
+      <div class="cover-label">${escapeKeepsakeHtml(copy.coverLabel)}</div>
       <h1>${safeTitle}</h1>
       ${safeSubtitle ? `<p class="subtitle">${safeSubtitle}</p>` : ''}
-      <p class="cover-meta">${input.chapters.length} ${zh ? '篇故事' : input.chapters.length === 1 ? 'story' : 'stories'} · ${safeExportedDate}</p>
+      <p class="cover-meta">${escapeKeepsakeHtml(copy.storyCount(input.chapters.length))} · ${safeExportedDate}</p>
     </header>
     ${tocHtml}
     <main>

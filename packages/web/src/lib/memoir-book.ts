@@ -1,5 +1,6 @@
 import type { Story } from '@/lib/stories'
 import { buildStandaloneKeepsakeHtml, type KeepsakeChapterInput } from '@/lib/keepsake-export'
+import { getMemoirCopy, type MemoirCopy } from '@/lib/i18n/memoir-recording-copy'
 
 export interface MemoirImageItem {
   url: string
@@ -83,13 +84,13 @@ export function extractPullQuote(story: MemoirStoryItem): string | null {
 function resolveGroupKey(
   story: MemoirStoryItem,
   useDecades: boolean,
-  zh: boolean,
+  copy: MemoirCopy,
 ): { key: string; title: string; eraLabel: string } {
   if (useDecades) {
     const year = extractValidYear(story.happened_at)
     if (year !== null) {
       const decade = Math.floor(year / 10) * 10
-      const label = zh ? `${decade} 年代` : `${decade}s`
+      const label = copy.decadeLabel(decade)
       return { key: `decade-${decade}`, title: label, eraLabel: label }
     }
   }
@@ -99,7 +100,7 @@ function resolveGroupKey(
     return { key: `cat-${category.toLowerCase()}`, title: category, eraLabel: category }
   }
 
-  const fallback = zh ? '家族记忆' : 'Family Memories'
+  const fallback = copy.fallbackChapterTitle
   return { key: 'family-memories', title: fallback, eraLabel: fallback }
 }
 
@@ -108,7 +109,7 @@ export function buildMemoirBook(
   stories: readonly MemoirStoryItem[],
   locale: string,
 ): MemoirBookModel {
-  const zh = isZh(locale)
+  const copy = getMemoirCopy(locale)
   const sorted = [...stories].sort((a, b) => storySortTimestamp(a) - storySortTimestamp(b))
 
   const distinctDecades = new Set<number>()
@@ -120,7 +121,7 @@ export function buildMemoirBook(
 
   const groups = new Map<string, { title: string; eraLabel: string; stories: MemoirStoryItem[] }>()
   for (const story of sorted) {
-    const group = resolveGroupKey(story, useDecades, zh)
+    const group = resolveGroupKey(story, useDecades, copy)
     const existing = groups.get(group.key)
     if (existing) {
       existing.stories.push(story)
@@ -155,7 +156,7 @@ export function buildMemoirBook(
   )
 
   return {
-    projectName: project.name || (zh ? '家族回忆录' : 'Family Memoir'),
+    projectName: project.name || copy.defaultBookTitle,
     projectDescription: project.description ?? null,
     chapters,
     totalStories: sorted.length,
@@ -166,14 +167,12 @@ export function buildMemoirBook(
 }
 
 export function buildProjectMemoirHtml(book: MemoirBookModel, locale: string): string {
-  const zh = isZh(locale)
+  const copy = getMemoirCopy(locale)
   const chapters: KeepsakeChapterInput[] = book.chapters.flatMap((chapter) =>
     chapter.stories.map((story) => ({
       id: story.id,
-      title: story.title || story.ai_generated_title || (zh ? '未命名故事' : 'Untitled Story'),
-      chapterHeading: zh
-        ? `第 ${chapter.chapterNumber} 章 · ${chapter.title}`
-        : `Chapter ${chapter.chapterNumber} · ${chapter.title}`,
+      title: story.title || story.ai_generated_title || copy.untitledStory,
+      chapterHeading: copy.chapterHeading(chapter.chapterNumber, chapter.title),
       storytellerLabel: story.storyteller_name || null,
       happenedAt: story.happened_at || null,
       createdAt: story.created_at || null,

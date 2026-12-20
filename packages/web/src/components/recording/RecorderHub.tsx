@@ -1,6 +1,7 @@
 import React from 'react';
 import { Mic, MessageCircle, RefreshCw, ShieldCheck } from 'lucide-react';
 import type { InterventionLevel } from '@saga/shared/types/agents';
+import { getRecordingCopy } from '@/lib/i18n/memoir-recording-copy';
 import { InterventionLevelSelector } from './InterventionLevelSelector';
 
 interface RecorderHubProps {
@@ -12,6 +13,7 @@ interface RecorderHubProps {
     comfortTip?: string;
     facilitatorNote?: string;
     onSwitchPrompt?: () => void;
+    locale?: string;
 }
 
 export function RecorderHub({
@@ -23,31 +25,33 @@ export function RecorderHub({
     comfortTip,
     facilitatorNote,
     onSwitchPrompt,
+    locale = 'en',
 }: RecorderHubProps) {
+    const copy = getRecordingCopy(locale)
     const showInterventionSelector = interventionLevel && onInterventionLevelChange
     const topic = promptText || projectTitle
-    const resolvedComfortTip = comfortTip || 'No need to prepare a speech—everyday details, ordinary moments, and approximate memories are more than enough.'
-    const resolvedFacilitatorNote = facilitatorNote || 'Sitting together? You can read this question aloud and just chat over tea—there is no homework here.'
+    const resolvedComfortTip = comfortTip || copy.defaultComfortTip
+    const resolvedFacilitatorNote = facilitatorNote || copy.defaultFacilitatorNote
 
     return (
         <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 space-y-8 animate-in fade-in duration-500">
             <div className="text-center space-y-2 max-w-2xl">
                 <h2 className="text-2xl font-serif font-medium text-stone-800 dark:text-stone-100">
-                    Share one small memory, at your own pace
+                    {copy.hubHeading}
                 </h2>
                 <p className="text-stone-600 dark:text-stone-400">
-                    Just talk like you would with family at the kitchen table. You can pause, skip, or change topics anytime.
+                    {copy.hubSubtitle}
                 </p>
             </div>
 
             {/* Today's Gentle Topic Card */}
             <section
-                aria-label="Today's gentle topic"
+                aria-label={copy.gentleTopicAria}
                 className="w-full max-w-2xl rounded-2xl border border-amber-200 bg-amber-50/70 p-5 shadow-sm space-y-3 dark:border-amber-900/50 dark:bg-amber-950/20"
             >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">
-                        Today&apos;s Gentle Topic
+                        {copy.gentleTopicLabel}
                     </span>
                     {onSwitchPrompt && (
                         <button
@@ -56,7 +60,7 @@ export function RecorderHub({
                             className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-white px-3 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-stone-900 dark:text-amber-200 dark:hover:bg-amber-950/60"
                         >
                             <RefreshCw className="w-3.5 h-3.5" />
-                            Try a lighter question
+                            {copy.tryLighterQuestion}
                         </button>
                     )}
                 </div>
@@ -87,13 +91,13 @@ export function RecorderHub({
                         <MessageCircle className="w-8 h-8" />
                     </div>
                     <h3 className="text-xl font-semibold text-stone-800 dark:text-stone-100 mb-2">
-                        Quick Voice Chat
+                        {copy.quickChatTitle}
                     </h3>
                     <p className="text-sm text-stone-500 dark:text-stone-400 text-center">
-                        Just 1–3 minutes—like leaving a warm voice message for family. Easy to start anytime.
+                        {copy.quickChatDesc}
                     </p>
                     <span className="absolute top-4 right-4 text-xs font-medium px-2 py-1 bg-blue-50 dark:bg-blue-950/40 rounded-full text-blue-700 dark:text-blue-300">
-                        Easy start · 1-3 mins
+                        {copy.quickChatBadge}
                     </span>
                 </button>
 
@@ -107,13 +111,13 @@ export function RecorderHub({
                         <Mic className="w-8 h-8" />
                     </div>
                     <h3 className="text-xl font-semibold text-stone-800 dark:text-stone-100 mb-2">
-                        Relaxed Story Session
+                        {copy.deepDiveTitle}
                     </h3>
                     <p className="text-sm text-stone-500 dark:text-stone-400 text-center">
-                        Take your time with a fuller memory or a family conversation together. Pause whenever you want.
+                        {copy.deepDiveDesc}
                     </p>
                     <span className="absolute top-4 right-4 text-xs font-medium px-2 py-1 bg-stone-100 dark:bg-stone-800 rounded-full text-stone-500">
-                        No rush · up to 30 mins
+                        {copy.deepDiveBadge}
                     </span>
                 </button>
             </div>
@@ -122,7 +126,7 @@ export function RecorderHub({
             <div className="w-full max-w-2xl p-4 bg-stone-50 dark:bg-stone-900/50 rounded-xl border border-stone-200 dark:border-stone-800 flex items-start gap-3">
                 <ShieldCheck className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
                 <p className="text-sm text-stone-600 dark:text-stone-400">
-                    Your stories stay private to your invited family by default. Mistakes, pauses, and uncertain dates are completely fine—your original voice is safely kept on this device first.
+                    {copy.safetyReassurance}
                 </p>
             </div>
         </div>

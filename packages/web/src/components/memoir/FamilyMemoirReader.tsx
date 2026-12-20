@@ -6,6 +6,7 @@ import { ArrowLeft, BookOpen, Clock, Download, Mic, Printer, Users } from 'lucid
 import { Button } from '@/components/ui/button'
 import { ModernAudioPlayer } from '@/components/ui/modern-audio-player'
 import { localizePath } from '@/lib/i18n/locale-path'
+import { getMemoirCopy } from '@/lib/i18n/memoir-recording-copy'
 import {
   buildMemoirBook,
   buildProjectMemoirHtml,
@@ -38,7 +39,7 @@ export function FamilyMemoirReader({
   stories,
   locale,
 }: FamilyMemoirReaderProps) {
-  const zh = locale.toLowerCase().startsWith('zh')
+  const copy = getMemoirCopy(locale)
   const [fontScale, setFontScale] = useState<FontScale>('normal')
   const [viewMode, setViewMode] = useState<ViewMode>('book')
 
@@ -48,9 +49,8 @@ export function FamilyMemoirReader({
   )
 
   const formatAudioMinutes = (seconds: number) => {
-    if (seconds <= 0) return zh ? '0 分钟' : '0 min'
-    const mins = Math.max(1, Math.round(seconds / 60))
-    return zh ? `${mins} 分钟` : `${mins} min`
+    if (seconds <= 0) return copy.audioMinutes(0)
+    return copy.audioMinutes(Math.max(1, Math.round(seconds / 60)))
   }
 
   const formatDate = (value?: string | null) => {
@@ -84,14 +84,14 @@ export function FamilyMemoirReader({
             className="inline-flex items-center gap-1.5 text-sm font-medium text-sage-700 hover:text-sage-900"
           >
             <ArrowLeft className="h-4 w-4" />
-            {zh ? '返回项目' : 'Back to Project'}
+            {copy.backToProject}
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Font size selector */}
             <div
               role="group"
-              aria-label={zh ? '阅读字号' : 'Reading text size'}
+              aria-label={copy.fontScaleLabel}
               className="inline-flex rounded-lg border border-stone-200 bg-parchment-50 p-0.5 text-xs font-semibold"
             >
               {([
@@ -118,7 +118,7 @@ export function FamilyMemoirReader({
             {/* View mode switcher */}
             <div
               role="group"
-              aria-label={zh ? '视图模式' : 'Reading view'}
+              aria-label={copy.viewModeLabel}
               className="inline-flex rounded-lg border border-stone-200 bg-parchment-50 p-0.5 text-xs font-medium"
             >
               <button
@@ -129,7 +129,7 @@ export function FamilyMemoirReader({
                   viewMode === 'book' ? 'bg-sage-600 text-white' : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
-                {zh ? '阅读册' : 'Book'}
+                {copy.bookView}
               </button>
               <button
                 type="button"
@@ -139,13 +139,13 @@ export function FamilyMemoirReader({
                   viewMode === 'timeline' ? 'bg-sage-600 text-white' : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
-                {zh ? '时间轴' : 'Timeline'}
+                {copy.timelineView}
               </button>
             </div>
 
             <Button type="button" variant="outline" size="sm" onClick={() => window.print()}>
               <Printer className="mr-1.5 h-4 w-4" />
-              {zh ? '打印 / PDF' : 'Print / PDF'}
+              {copy.printPdf}
             </Button>
 
             <Button
@@ -156,7 +156,7 @@ export function FamilyMemoirReader({
               onClick={handleDownloadHtml}
             >
               <Download className="mr-1.5 h-4 w-4" />
-              {zh ? '下载纪念册 (.html)' : 'Download Keepsake (.html)'}
+              {copy.downloadKeepsake}
             </Button>
           </div>
         </div>
@@ -166,7 +166,7 @@ export function FamilyMemoirReader({
         {/* Book Cover & Dedication */}
         <header className="memoir-cover-page rounded-2xl border border-sage-200 border-t-8 border-t-sage-600 bg-white px-8 py-14 text-center shadow-sm space-y-6">
           <p className="text-xs font-semibold uppercase tracking-[0.26em] text-sage-600">
-            {zh ? '家族声音回忆录' : 'Family Voice Memoir'}
+            {copy.kicker}
           </p>
           <h1 className="font-serif text-4xl sm:text-5xl font-bold text-sage-800 leading-tight">
             {book.projectName}
@@ -180,11 +180,11 @@ export function FamilyMemoirReader({
           <div className="flex flex-wrap items-center justify-center gap-6 pt-4 text-sm text-stone-600">
             <span className="inline-flex items-center gap-1.5">
               <BookOpen className="h-4 w-4 text-sage-600" />
-              {book.totalStories} {zh ? '篇故事' : book.totalStories === 1 ? 'story' : 'stories'}
+              {copy.storyCount(book.totalStories)}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Clock className="h-4 w-4 text-sage-600" />
-              {zh ? `约 ${book.totalReadingMinutes} 分钟阅读` : `${book.totalReadingMinutes} min read`}
+              {copy.readingMinutes(book.totalReadingMinutes)}
             </span>
             {book.totalDurationSec > 0 && (
               <span className="inline-flex items-center gap-1.5">
@@ -195,7 +195,7 @@ export function FamilyMemoirReader({
             {book.storytellers.length > 0 && (
               <span className="inline-flex items-center gap-1.5">
                 <Users className="h-4 w-4 text-sage-600" />
-                {book.storytellers.join(zh ? '、' : ', ')}
+                {book.storytellers.join(copy.listSeparator)}
               </span>
             )}
           </div>
@@ -203,11 +203,11 @@ export function FamilyMemoirReader({
           {/* Clickable Table of Contents */}
           {book.chapters.length > 0 && (
             <nav
-              aria-label={zh ? '章节目录' : 'Table of contents'}
+              aria-label={copy.contents}
               className="mx-auto mt-8 max-w-lg rounded-xl border border-stone-200 bg-parchment-50 p-5 text-left"
             >
               <h2 className="font-serif text-base font-semibold text-sage-700 mb-3">
-                {zh ? '目录' : 'Contents'}
+                {copy.contents}
               </h2>
               <ol className="space-y-2 text-sm">
                 {book.chapters.map((chapter) => (
@@ -216,12 +216,10 @@ export function FamilyMemoirReader({
                       href={`#${chapter.id}`}
                       className="font-medium text-stone-800 hover:text-sage-700 hover:underline"
                     >
-                      {zh
-                        ? `第 ${chapter.chapterNumber} 章 · ${chapter.title}`
-                        : `Chapter ${chapter.chapterNumber} · ${chapter.title}`}
+                      {copy.chapterHeading(chapter.chapterNumber, chapter.title)}
                     </a>
                     <span className="text-xs text-stone-500 shrink-0">
-                      {chapter.stories.length} {zh ? '篇' : chapter.stories.length === 1 ? 'story' : 'stories'}
+                      {copy.shortStoryCount(chapter.stories.length)}
                     </span>
                   </li>
                 ))}
@@ -236,24 +234,22 @@ export function FamilyMemoirReader({
             <BookOpen className="mx-auto h-10 w-10 text-sage-500" />
             <div className="space-y-2">
               <h2 className="font-serif text-2xl font-bold text-stone-900">
-                {zh ? '这本回忆录正等待第一篇故事' : 'Your family memoir is waiting for its first chapter'}
+                {copy.emptyTitle}
               </h2>
               <p className="mx-auto max-w-md text-stone-600">
-                {zh
-                  ? '录下第一段 1–3 分钟的语音回忆后，这里会自动排版成可阅读、可打印的家族纪念册。'
-                  : 'Once you record your first short memory, it will appear here laid out as a calm, printable keepsake book.'}
+                {copy.emptySubtitle}
               </p>
             </div>
             <Button asChild size="lg" className="bg-sage-600 hover:bg-sage-700 text-white">
               <Link href={localizePath(`/dashboard/projects/${projectId}/record`, locale)}>
                 <Mic className="mr-2 h-4 w-4" />
-                {zh ? '录制第一段故事' : 'Record the First Story'}
+                {copy.emptyCta}
               </Link>
             </Button>
           </section>
         ) : viewMode === 'timeline' ? (
           /* Timeline Overview */
-          <section aria-label={zh ? '时间轴视图' : 'Timeline overview'} className="space-y-6">
+          <section aria-label={copy.timelineAria} className="space-y-6">
             <div className="relative border-l-2 border-sage-300 pl-6 space-y-8">
               {book.chapters.map((chapter) => (
                 <div key={chapter.id} id={chapter.id} className="space-y-4">
@@ -272,7 +268,7 @@ export function FamilyMemoirReader({
                       >
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <h3 className="font-serif text-xl font-semibold text-stone-900">
-                            {story.title || story.ai_generated_title || (zh ? '未命名故事' : 'Untitled Story')}
+                            {story.title || story.ai_generated_title || copy.untitledStory}
                           </h3>
                           <span className="text-xs text-stone-500">
                             {formatDate(story.happened_at || story.created_at)}
@@ -286,7 +282,7 @@ export function FamilyMemoirReader({
                             href={localizePath(`/dashboard/projects/${projectId}/stories/${story.id}`, locale)}
                             className="text-xs font-semibold text-sage-700 hover:underline"
                           >
-                            {zh ? '打开完整故事页 →' : 'Open story details'}
+                            {copy.openStoryDetails}
                           </Link>
                         </div>
                       </article>
@@ -303,7 +299,7 @@ export function FamilyMemoirReader({
               <section key={chapter.id} id={chapter.id} className="memoir-chapter-card space-y-6">
                 <div className="border-b border-sage-200 pb-3">
                   <p className="text-xs font-semibold text-amber-700">
-                    {zh ? `第 ${chapter.chapterNumber} 章` : `Chapter ${chapter.chapterNumber}`}
+                    {copy.chapterKicker(chapter.chapterNumber)}
                   </p>
                   <h2 className="font-serif text-3xl font-bold text-sage-800">{chapter.title}</h2>
                 </div>
@@ -319,7 +315,7 @@ export function FamilyMemoirReader({
                       >
                         <header className="space-y-2 border-b border-stone-100 pb-4">
                           <h3 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 leading-snug">
-                            {story.title || story.ai_generated_title || (zh ? '未命名故事' : 'Untitled Story')}
+                            {story.title || story.ai_generated_title || copy.untitledStory}
                           </h3>
                           <p className="text-sm text-stone-500">
                             {[story.storyteller_name, dateLabel].filter(Boolean).join(' · ')}
@@ -341,7 +337,7 @@ export function FamilyMemoirReader({
                         {story.ai_summary && (
                           <section className="rounded-xl bg-parchment-100 border-l-4 border-sage-600 p-5 space-y-1.5">
                             <h4 className="text-xs font-semibold text-sage-700">
-                              {zh ? '整理摘要（AI 辅助整理）' : 'Summary (AI-assisted draft)'}
+                              {copy.aiSummaryLabel}
                             </h4>
                             <p className={`${PROSE_SCALE_CLASS[fontScale]} text-stone-800`}>
                               {story.ai_summary}
@@ -351,10 +347,10 @@ export function FamilyMemoirReader({
 
                         <section className="space-y-2">
                           <h4 className="text-xs font-semibold text-stone-500">
-                            {zh ? '原始口述记录' : 'Original Spoken Transcript'}
+                            {copy.originalTranscriptLabel}
                           </h4>
                           <p className={`${PROSE_SCALE_CLASS[fontScale]} whitespace-pre-wrap text-stone-800`}>
-                            {story.transcript || story.content || (zh ? '暂无文字记录' : 'No transcript recorded yet.')}
+                            {story.transcript || story.content || copy.noTranscript}
                           </p>
                         </section>
 
@@ -382,14 +378,14 @@ export function FamilyMemoirReader({
                             href={localizePath(`/dashboard/projects/${projectId}/stories/${story.id}`, locale)}
                             className="font-medium text-sage-700 hover:underline"
                           >
-                            {zh ? '查看与编辑详情' : 'View story details'}
+                            {copy.viewStoryDetails}
                           </Link>
                           <Link
                             href={localizePath(`/dashboard/projects/${projectId}/record?parent=${encodeURIComponent(story.id)}`, locale)}
                             className="inline-flex items-center gap-1.5 font-medium text-amber-700 hover:underline"
                           >
                             <Mic className="h-3.5 w-3.5" />
-                            {zh ? '围绕这段记忆追问' : 'Record a follow-up'}
+                            {copy.recordFollowUp}
                           </Link>
                         </div>
                       </article>

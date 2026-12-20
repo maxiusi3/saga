@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { getRecordingCopy } from '@/lib/i18n/memoir-recording-copy'
 
 const BAR_COUNT = 16
 const RESTING_LEVELS = Array.from({ length: BAR_COUNT }, () => 14)
@@ -12,7 +13,7 @@ export interface LiveAudioMeterProps {
 }
 
 export function LiveAudioMeter({ stream, active, locale = 'en' }: LiveAudioMeterProps) {
-  const zh = locale.toLowerCase().startsWith('zh')
+  const copy = getRecordingCopy(locale)
   const [levels, setLevels] = useState<number[]>(RESTING_LEVELS)
   const [quietHint, setQuietHint] = useState(false)
 
@@ -113,13 +114,7 @@ export function LiveAudioMeter({ stream, active, locale = 'en' }: LiveAudioMeter
         ))}
       </div>
       <p className="text-xs font-medium text-sage-700">
-        {quietHint
-          ? zh
-            ? '暂时没听到声音，可以检查麦克风或再靠近一点说话。'
-            : 'We haven’t heard your voice yet — check your mic or speak a bit closer.'
-          : zh
-            ? '正在收音，像平时聊天一样自然讲述即可。'
-            : 'Mic active — speak naturally, pauses are welcome.'}
+        {quietHint ? copy.quietHint : copy.micActive}
       </p>
     </div>
   )
