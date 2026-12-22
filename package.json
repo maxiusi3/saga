@@ -20,7 +20,7 @@
     "worker:deletions": "node scripts/media-deletion-worker.cjs",
     "worker:publications": "node scripts/publication-worker.cjs",
     "worker:hosting-reminders": "node scripts/hosting-reminder-worker.cjs",
-    "test:infra": "node --test scripts/__tests__/*.test.js",
+    "test:infra": "node --test --test-concurrency=4 scripts/__tests__/*.test.js",
     "test:ai-eval": "npm run build --workspace=packages/shared && node scripts/ai-eval.mjs",
     "verify": "npm run type-check && npm run lint && npm run test:infra && npm test --workspace=packages/shared -- --runInBand && npm test --workspace=packages/web -- --runInBand && npm run build:vercel && node scripts/ai-eval.mjs",
     "audit:high": "npm audit --workspaces --audit-level=high",

@@ -95,7 +95,7 @@ async function main(args = process.argv.slice(2)) {
     runtime = await loadWorker()
     if (controller.signal.aborted) return
     const version = await promisify(execFile)(config.ffmpeg.executable, ['-version'], {
-      timeout: 5000, killSignal: 'SIGKILL', maxBuffer: 8192, signal: controller.signal,
+      timeout: 15000, killSignal: 'SIGKILL', maxBuffer: 8192, signal: controller.signal,
     })
     if (!/^ffmpeg version\s/i.test(version.stdout)) throw new Error('recording_worker_runtime_unavailable')
     if (controller.signal.aborted) return
