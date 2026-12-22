@@ -78,11 +78,38 @@ export function getQuickTranscriptionConfig(
     : buildSiliconFlowQuickConfig(env)
 }
 
+class ProviderFallbackError extends Error {
+  constructor(
+    message: string,
+    public readonly status?: number,
+    public readonly failFast = false,
+  ) {
+    super(message)
+    this.name = 'ProviderFallbackError'
+  }
+}
+
+/** Resolve automatic SiliconFlow fallback when Mistral is primary and ASR_PROVIDER is not pinned. */
+export function getQuickTranscriptionFallbackConfig(
+  primary: QuickTranscriptionConfig,
+  env: Record<string, string | undefined> = process.env,
+): QuickTranscriptionConfig | null {
+  if (env.ASR_PROVIDER?.trim()) return null
+  if (primary.provider !== 'mistral') return null
+  return buildSiliconFlowQuickConfig(env)
+}
+
 async function withRetry<T>(fn: () => Promise<T>, retries = 2): Promise<T> {
   try {
     return await fn()
   } catch (err) {
-    if (retries <= 0 || err instanceof InvalidAIResponseError) throw err
+    if (
+      retries <= 0
+      || err instanceof InvalidAIResponseError
+      || (err instanceof ProviderFallbackError && err.failFast)
+    ) {
+      throw err
+    }
     const delay = (3 - retries) * 800
     await new Promise((resolve) => setTimeout(resolve, delay))
     return withRetry(fn, retries - 1)
@@ -112,17 +139,11 @@ export type TranscribeAudioOutput = ReturnType<typeof parseTranscriptionResponse
   language: string
 }
 
-export async function transcribeAudioBuffer({
-  buffer,
-  filename,
-  mimeType,
-  language,
-}: TranscribeAudioInput): Promise<TranscribeAudioOutput> {
-  const config = getQuickTranscriptionConfig()
-  if (!config) {
-    throw new TranscriptionConfigError()
-  }
-
+async function callTranscriptionProvider(
+  config: QuickTranscriptionConfig,
+  { buffer, filename, mimeType, language }: TranscribeAudioInput,
+  { failFastOnQuota }: { failFastOnQuota: boolean },
+): Promise<TranscribeAudioOutput> {
   const outForm = new FormData()
   const audioBlob = new Blob([buffer], { type: mimeType })
   outForm.append('file', audioBlob, filename)
@@ -138,13 +159,19 @@ export async function transcribeAudioBuffer({
   console.log(`Transcribing audio of size ${buffer.byteLength} bytes using ${providerLabel} model ${config.model}`)
 
   const doRequest = async (): Promise<TranscribeAudioOutput> => {
-    const response = await fetch(config.endpoint, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${config.apiKey}`,
-      },
-      body: outForm,
-    })
+    let response: Response
+    try {
+      response = await fetch(config.endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${config.apiKey}`,
+        },
+        body: outForm,
+      })
+    } catch (networkErr) {
+      const message = networkErr instanceof Error ? networkErr.message : `${providerLabel} API network error`
+      throw new ProviderFallbackError(message, undefined, false)
+    }
 
     if (!response.ok) {
       const errorBody = await safeJson(response)
@@ -154,7 +181,13 @@ export async function transcribeAudioBuffer({
         throw new Error(`Unauthorized: Invalid ${providerLabel} API key.`)
       }
       if (status === 429) {
-        throw new Error('Rate limit exceeded. Please try again later.')
+        throw new ProviderFallbackError('Rate limit exceeded. Please try again later.', 429, failFastOnQuota)
+      }
+      if (status === 402) {
+        throw new ProviderFallbackError(`${providerLabel} API request failed with status ${status}`, 402, failFastOnQuota)
+      }
+      if (status >= 500) {
+        throw new ProviderFallbackError(`${providerLabel} API request failed with status ${status}`, status, false)
       }
       throw new Error(`${providerLabel} API request failed with status ${status}`)
     }
@@ -166,4 +199,22 @@ export async function transcribeAudioBuffer({
   }
 
   return withRetry(doRequest, 2)
+}
+
+export async function transcribeAudioBuffer(input: TranscribeAudioInput): Promise<TranscribeAudioOutput> {
+  const config = getQuickTranscriptionConfig()
+  if (!config) {
+    throw new TranscriptionConfigError()
+  }
+
+  const fallback = getQuickTranscriptionFallbackConfig(config)
+  try {
+    return await callTranscriptionProvider(config, input, { failFastOnQuota: Boolean(fallback) })
+  } catch (err) {
+    if (fallback && err instanceof ProviderFallbackError) {
+      console.warn('Mistral transcription rate-limited/unavailable; falling back to SiliconFlow')
+      return callTranscriptionProvider(fallback, input, { failFastOnQuota: false })
+    }
+    throw err
+  }
 }

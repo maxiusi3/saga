@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import {
   getQuickTranscriptionConfig,
+  getQuickTranscriptionFallbackConfig,
   normalizeMistralLanguage,
   transcribeAudioBuffer,
   TranscriptionConfigError,
@@ -176,5 +177,93 @@ describe('quick transcription provider resolution', () => {
         language: 'en',
       }),
     ).rejects.toThrow(TranscriptionConfigError)
+  })
+
+  it('fails fast to SiliconFlow on Mistral 429 when both keys are set and ASR_PROVIDER is unset', async () => {
+    process.env.MISTRAL_API_KEY = 'sk-mistral-live-test'
+    process.env.SILICONFLOW_API_KEY = 'sk-siliconflow-fallback'
+    const fetchMock = jest.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'rate limit' }), { status: 429 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ text: '回退转写成功', language: 'zh' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }))
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    const result = await transcribeAudioBuffer({
+      buffer: new Uint8Array([1, 2, 3]).buffer,
+      filename: 'clip.webm',
+      mimeType: 'audio/webm',
+      language: 'zh-CN',
+    })
+
+    expect(result).toEqual({ text: '回退转写成功', language: 'zh' })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe('https://api.mistral.ai/v1/audio/transcriptions')
+    expect((fetchMock.mock.calls[1] as unknown as [string])[0]).toBe('https://api.siliconflow.cn/v1/audio/transcriptions')
+    expect((fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1].body).toBeInstanceOf(FormData)
+  })
+
+  it('falls back to SiliconFlow on Mistral 503 after exhausting primary retries', async () => {
+    process.env.MISTRAL_API_KEY = 'sk-mistral-live-test'
+    process.env.SILICONFLOW_API_KEY = 'sk-siliconflow-fallback'
+    const fetchMock = jest.fn()
+      .mockResolvedValueOnce(new Response('unavailable', { status: 503 }))
+      .mockResolvedValueOnce(new Response('unavailable', { status: 503 }))
+      .mockResolvedValueOnce(new Response('unavailable', { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ text: '备援成功', language: 'zh' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }))
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    const result = await transcribeAudioBuffer({
+      buffer: new Uint8Array([1, 2, 3]).buffer,
+      filename: 'clip.webm',
+      mimeType: 'audio/webm',
+      language: 'zh-CN',
+    })
+
+    expect(result).toEqual({ text: '备援成功', language: 'zh' })
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    expect((fetchMock.mock.calls[3] as unknown as [string])[0]).toBe('https://api.siliconflow.cn/v1/audio/transcriptions')
+  })
+
+  it('does not fall back when ASR_PROVIDER=mistral is explicitly pinned', async () => {
+    process.env.ASR_PROVIDER = 'mistral'
+    process.env.MISTRAL_API_KEY = 'sk-mistral-live-test'
+    process.env.SILICONFLOW_API_KEY = 'sk-siliconflow-fallback'
+
+    const primary = getQuickTranscriptionConfig()!
+    expect(getQuickTranscriptionFallbackConfig(primary)).toBeNull()
+
+    const fetchMock = jest.fn(async () => new Response('rate limit', { status: 429 }))
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    await expect(
+      transcribeAudioBuffer({
+        buffer: new Uint8Array([1, 2, 3]).buffer,
+        filename: 'clip.webm',
+        mimeType: 'audio/webm',
+        language: 'zh-CN',
+      }),
+    ).rejects.toThrow('Rate limit exceeded. Please try again later.')
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('throws rate limit error on Mistral 429 when no SiliconFlow fallback key exists', async () => {
+    process.env.MISTRAL_API_KEY = 'sk-mistral-live-test'
+    const fetchMock = jest.fn(async () => new Response('rate limit', { status: 429 }))
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    await expect(
+      transcribeAudioBuffer({
+        buffer: new Uint8Array([1, 2, 3]).buffer,
+        filename: 'clip.webm',
+        mimeType: 'audio/webm',
+        language: 'zh-CN',
+      }),
+    ).rejects.toThrow('Rate limit exceeded. Please try again later.')
+    expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 })
