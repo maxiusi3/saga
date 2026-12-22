@@ -4,7 +4,7 @@ import { storyMetadataTask } from '@saga/shared/ai'
 import { audioMimeType } from '@/lib/media-reference'
 import { createFixedWindowLimiter, rateLimitHeaders } from '@/lib/server/rate-limit'
 import { isTextAiConfigured, runAiTask } from '@/lib/server/ai-runner'
-import { transcribeAudioBuffer, TranscriptionConfigError } from '@/lib/server/siliconflow-transcribe'
+import { transcribeAudioBuffer, TranscriptionConfigError } from '@/lib/server/quick-transcribe'
 import {
   buildFallbackStoryResult,
   getSampleById,

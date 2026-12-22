@@ -124,3 +124,103 @@ it('never releases an outbound attempt after provider failure',async()=>{
  await expect(run(f)).rejects.toMatchObject({status:502});await expect(run(f)).rejects.toMatchObject({code:'transcription_pending'})
  expect(f.rpcCalls.filter(c=>c.name==='release_story_transcription')).toHaveLength(0)
 })
+
+describe('bounded Mistral Voxtral transcription execution', () => {
+  const mistralBaseEnv = {
+    MEDIA_ASSETS_ENABLED: 'true',
+    G2_TRANSCRIPTION_ENABLED: 'true',
+    G2_ASR_PROVIDER: 'mistral',
+    MISTRAL_API_KEY: 'controlled-mistral-key',
+    G2_ASR_POLICY_EVIDENCE: JSON.stringify({
+      provider: 'mistral',
+      accountOrOrgId: 'local-mistral-org',
+      modelId: 'voxtral-small-transcribe-3-1',
+      allowedRegions: ['eu', 'global'],
+      trainingOptOutConfirmed: true,
+      zeroDataRetentionConfirmed: true,
+      maxRetentionDaysAllowed: 0,
+      evidenceDate: '2026-11-01T00:00:00Z',
+      evidenceReference: 'controlled-mistral-zdr-fixture',
+    }),
+    NEXT_PUBLIC_SUPABASE_URL: 'https://storage.example.test',
+    SUPABASE_SERVICE_ROLE_KEY: 'controlled-storage-key',
+  }
+  const mistralResponseBody = {
+    text: '林伯记得汕头老街。',
+    language: 'zh',
+    segments: [{ text: '林伯记得汕头老街。', start: 0, end: 1.8, speaker_id: 'speaker_1' }],
+  }
+
+  function mistralFixture(overrideEnv: Record<string, string | undefined> = {}) {
+    const f = fixture()
+    const targetEnv = { ...mistralBaseEnv, ...overrideEnv }
+    const targetConfig = getTranscriptionConfiguration({ env: targetEnv, now })
+    const targetPolicyVersion = targetConfig.policyVersion!
+    f.rows.stories[0].title = '汕头老街回忆'
+    f.rows.projects = [{ id: projectId, name: '林氏家族档案' }]
+    f.rows.project_roles = [{ project_id: projectId, user_id: actorId, status: 'active' }]
+    f.rows.profiles = [{ user_id: actorId, display_name: '林伯' }, { user_id: '77777777-7777-4777-8777-777777777777', display_name: 'leak@example.com' }]
+    const origRpc = f.admin.rpc
+    f.admin.rpc = (name: string, args: any) => {
+      const res = origRpc(name, args)
+      if (name === 'reserve_story_transcription') {
+        const latest = f.rows.consent_records[f.rows.consent_records.length - 1]
+        if (latest) {
+          latest.provider = 'mistral'
+          latest.region = targetConfig.region
+          latest.policy_version = targetPolicyVersion
+        }
+      }
+      return res
+    }
+    f.setProvider(() => Response.json(mistralResponseBody))
+    return {
+      ...f,
+      targetEnv,
+      targetPolicyVersion,
+      runMistral: () => transcribeStory(
+        actorId,
+        storyId,
+        { requestId, consent: true, policyVersion: targetPolicyVersion, expectedVersion: 0 },
+        { admin: f.admin, env: targetEnv, now, fetch: f.fetcher },
+      ),
+    }
+  }
+
+  it('sends audio and sanitized context_bias to the pinned EU Mistral endpoint and persists segments', async () => {
+    const f = mistralFixture()
+    expect(await f.runMistral()).toEqual(review)
+    expect(f.calls).toHaveLength(2)
+    const providerCall = f.calls[1]
+    expect(providerCall.url).toBe('https://api.eu.mistral.ai/v1/audio/transcriptions')
+    expect(new Headers(providerCall.init.headers).get('Authorization')).toBe('Bearer controlled-mistral-key')
+    const form = providerCall.init.body as FormData
+    expect(form.get('model')).toBe('voxtral-small-transcribe-3-1')
+    expect(form.get('timestamp_granularities')).toBe('segment')
+    expect(form.get('diarize')).toBe('true')
+    expect(form.getAll('context_bias')).toEqual(['林氏家族档案', '汕头老街回忆', '林伯'])
+    expect(form.getAll('context_bias')).not.toContain('leak@example.com')
+
+    const ingest = f.rpcCalls.find(call => call.args.p_operation === 'ingest_transcript')!
+    expect(ingest.args.p_payload).toMatchObject({
+      provider: 'mistral',
+      model: 'voxtral-small-transcribe-3-1',
+      region: 'eu',
+      language: 'zh',
+      segments: [{ text: '林伯记得汕头老街。', start_ms: 0, end_ms: 1800, confidence: null, speaker_label: 'speaker_1' }],
+    })
+  })
+
+  it('targets the pinned global endpoint when G2_ASR_REGION=global', async () => {
+    const f = mistralFixture({ G2_ASR_REGION: 'global' })
+    await f.runMistral()
+    expect(f.calls[1].url).toBe('https://api.mistral.ai/v1/audio/transcriptions')
+  })
+
+  it('blocks outbound Mistral call if consent is withdrawn after download', async () => {
+    const f = mistralFixture()
+    f.setOnStorage(() => { f.rows.consent_records[0].withdrawn_at = '2026-11-10T11:30:00Z' })
+    await expect(f.runMistral()).rejects.toThrow()
+    expect(f.calls).toHaveLength(1)
+  })
+})

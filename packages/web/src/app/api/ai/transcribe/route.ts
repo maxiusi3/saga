@@ -3,7 +3,7 @@ import { jsonWithRateLimit, requireAiRequest } from '@/lib/server/ai-guard';
 import { InvalidAIResponseError } from '@/lib/ai-response';
 import { audioMimeType, parseMediaReference } from '@/lib/media-reference';
 import { requireMediaAccess, withMediaHeaders } from '@/lib/server/media-access';
-import { transcribeAudioBuffer, TranscriptionConfigError } from '@/lib/server/siliconflow-transcribe';
+import { transcribeAudioBuffer, TranscriptionConfigError } from '@/lib/server/quick-transcribe';
 
 // AUD-03 FIX: Accept either audio file OR storage path to bypass Vercel 4.5MB limit
 const MAX_TRANSCRIBE_BYTES = 4 * 1024 * 1024; // 4MB to stay under Vercel's 4.5MB limit
@@ -144,9 +144,9 @@ export async function POST(request: NextRequest) {
 
   } catch (error: any) {
     if (error instanceof TranscriptionConfigError) {
-      console.error('SiliconFlow API key not configured.');
+      console.error('Transcription API key not configured.');
       return jsonWithRateLimit(
-        { error: 'Server configuration error: Missing SiliconFlow API key.' },
+        { error: 'Server configuration error: Missing transcription API key.' },
         guard.headers,
         500
       );

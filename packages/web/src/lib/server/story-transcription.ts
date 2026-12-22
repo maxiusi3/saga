@@ -2,14 +2,22 @@ import { createHash } from 'node:crypto'
 import type { getSupabaseAdmin } from '@/lib/supabase'
 import { isReviewUuid, REVIEW_SEGMENT_LIMIT, REVIEW_TEXT_LIMIT, type ReviewState } from '@/lib/story-review-contract'
 import { assertCapabilityGatewayGuard, assertNonSimulatedText } from './ai-capability-gateway'
-import { APPROVED_CAPABILITY_CONFIG, verifyProviderPolicyEvidence } from './provider-policy-verification'
+import { APPROVED_CAPABILITY_CONFIG, resolveActiveAsrCapabilityConfig, verifyProviderPolicyEvidence, type SupportedAsrProvider } from './provider-policy-verification'
 import { hashReviewSource, readStoryReview, runStoryReview, reserveStoryTranscription, beginStoryTranscription, releaseStoryTranscription, readStoryTranscriptionStatus, StoryReviewError, type TranscriptIngestPayload } from './story-review-service'
 import type { ConsentRecord } from './consent-deletion'
+
+const ELEVENLABS_TRANSCRIPTION_URL = 'https://api.elevenlabs.io/v1/speech-to-text?enable_logging=false'
+const MISTRAL_TRANSCRIPTION_URLS: Record<'eu' | 'us' | 'global', string> = {
+  eu: 'https://api.eu.mistral.ai/v1/audio/transcriptions',
+  us: 'https://api.us.mistral.ai/v1/audio/transcriptions',
+  global: 'https://api.mistral.ai/v1/audio/transcriptions',
+}
+const MAX_CONTEXT_BIAS_TERMS = 50
 
 type Environment = Record<string, string | undefined>
 type ConfigurationOptions = { env?: Environment; now?: Date }
 export type TranscriptionRequest = { requestId: string; revisionId?: string; expectedVersion: number; consent: boolean; policyVersion: string }
-export type TranscriptionConfiguration = { ready: boolean; provider: 'elevenlabs'; model: string; region: string; policyVersion: string | null; requiresConsent: true }
+export type TranscriptionConfiguration = { ready: boolean; provider: SupportedAsrProvider; model: string; region: string; policyVersion: string | null; requiresConsent: true }
 export class StoryTranscriptionError extends Error {
   constructor(public readonly status: number, public readonly code: string) {
     super(code === 'transcription_pending' ? 'This transcription request is pending or its outcome is unknown. It will not be sent again.' : code === 'consent_required' ? 'Cloud transcription consent is required.' : code === 'policy_changed' ? 'The transcription policy changed. Reload before consenting.' : code === 'source_changed' ? 'The story or audio changed. Reload before continuing.' : status === 400 ? 'Invalid transcription request.' : 'Transcription is unavailable.')
@@ -19,19 +27,25 @@ function unavailable(): never { throw new StoryTranscriptionError(503, 'unavaila
 function invalidOutput(): never { throw new StoryTranscriptionError(502, 'provider_invalid_response') }
 function policyConfiguration(options: ConfigurationOptions) {
   const env = options.env ?? process.env
-  if (env.MEDIA_ASSETS_ENABLED !== 'true' || env.G2_TRANSCRIPTION_ENABLED !== 'true' || !env.ELEVENLABS_API_KEY || /\s/.test(env.ELEVENLABS_API_KEY)) return null
+  const active = resolveActiveAsrCapabilityConfig(env)
+  if (!active) return null
+  const apiKey = env[active.apiKeyEnvVar]
+  if (env.MEDIA_ASSETS_ENABLED !== 'true' || env.G2_TRANSCRIPTION_ENABLED !== 'true' || !apiKey || /\s/.test(apiKey)) return null
   try {
     storageConfiguration(env)
-    const target = APPROVED_CAPABILITY_CONFIG.asr_transcribe
-    const verified = verifyProviderPolicyEvidence(JSON.parse(env.G2_ASR_POLICY_EVIDENCE ?? ''), { now: options.now, targetRegion: target.defaultRegion })
-    if (!verified.valid || !verified.parsed || verified.parsed.provider !== target.provider || verified.parsed.modelId !== target.defaultModelId) return null
-    return { target, evidence: verified.parsed, policyVersion: `g2-asr-${createHash('sha256').update(JSON.stringify(verified.parsed)).digest('hex')}` }
+    const verified = verifyProviderPolicyEvidence(JSON.parse(env.G2_ASR_POLICY_EVIDENCE ?? ''), { now: options.now, targetRegion: active.region })
+    if (!verified.valid || !verified.parsed || verified.parsed.provider !== active.provider || verified.parsed.modelId !== active.modelId) return null
+    return { active, apiKey, evidence: verified.parsed, policyVersion: `g2-asr-${createHash('sha256').update(JSON.stringify({ evidence: verified.parsed, region: active.region })).digest('hex')}` }
   } catch { return null }
 }
 /** Public readiness never includes API credentials or account policy documents. */
 export function getTranscriptionConfiguration(options: ConfigurationOptions = {}): TranscriptionConfiguration {
-  const policy = policyConfiguration(options), target = APPROVED_CAPABILITY_CONFIG.asr_transcribe
-  return { ready: policy !== null, provider: 'elevenlabs', model: target.defaultModelId, region: target.defaultRegion, policyVersion: policy?.policyVersion ?? null, requiresConsent: true }
+  const env = options.env ?? process.env
+  const policy = policyConfiguration(options)
+  const active = resolveActiveAsrCapabilityConfig(env)
+  const fallback = APPROVED_CAPABILITY_CONFIG.asr_transcribe
+  const display = active ?? { provider: fallback.provider as SupportedAsrProvider, modelId: fallback.defaultModelId, region: fallback.defaultRegion }
+  return { ready: policy !== null, provider: display.provider, model: display.modelId, region: display.region, policyVersion: policy?.policyVersion ?? null, requiresConsent: true }
 }
 export function parseTranscriptionRequest(raw: unknown): TranscriptionRequest {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new StoryTranscriptionError(400, 'invalid_request')
@@ -86,6 +100,59 @@ export function parseElevenLabsTranscript(raw: unknown, durationMs: number): { l
   const fullText = segments.map(segment => segment.text).join('\n\n')
   if (fullText.length > REVIEW_TEXT_LIMIT || fullText.replace(/\s/g, '') !== body.text.replace(/\s/g, '')) invalidOutput()
   return { language: body.language_code, fullText, segments }
+}
+
+/** Validate Mistral Voxtral segment-level diarized transcript against durable SQL timing invariants. */
+export function parseMistralTranscript(raw: unknown, durationMs: number): { language: string; fullText: string; segments: TranscriptIngestPayload['segments'] } {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !Number.isSafeInteger(durationMs) || durationMs < 1 || durationMs > 7_200_000) invalidOutput()
+  const body = raw as Record<string, unknown>
+  if (typeof body.text !== 'string' || body.text.length > REVIEW_TEXT_LIMIT || body.text.includes('\0') ||
+    typeof body.language !== 'string' || body.language.length > 35 || !/^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/.test(body.language) ||
+    !Array.isArray(body.segments) || body.segments.length < 1 || body.segments.length > REVIEW_SEGMENT_LIMIT) invalidOutput()
+  try { assertNonSimulatedText(body.text) } catch { invalidOutput() }
+  const segments: TranscriptIngestPayload['segments'] = []
+  let previousEndMs = 0
+  for (const rawSegment of body.segments) {
+    if (!rawSegment || typeof rawSegment !== 'object' || Array.isArray(rawSegment)) invalidOutput()
+    const seg = rawSegment as Record<string, unknown>
+    if (typeof seg.text !== 'string' || seg.text.includes('\0')) invalidOutput()
+    const text = seg.text.trim()
+    if (!text || text.length > 1200) invalidOutput()
+    if (typeof seg.start !== 'number' || typeof seg.end !== 'number' || !Number.isFinite(seg.start) || !Number.isFinite(seg.end) || seg.start < 0 || seg.end <= seg.start) invalidOutput()
+    const start = Math.round(seg.start * 1000)
+    const end = Math.round(seg.end * 1000)
+    if (start < previousEndMs || end <= start || end > durationMs) invalidOutput()
+    previousEndMs = end
+    if (seg.speaker_id != null && (typeof seg.speaker_id !== 'string' || !/^[\w .-]{1,100}$/.test(seg.speaker_id))) invalidOutput()
+    const speaker = typeof seg.speaker_id === 'string' ? seg.speaker_id : 'unknown'
+    segments.push({ text, start_ms: start, end_ms: end, confidence: null, speaker_label: speaker })
+  }
+  const fullText = segments.map(segment => segment.text).join('\n\n')
+  if (fullText.length > REVIEW_TEXT_LIMIT || fullText.replace(/\s/g, '') !== body.text.replace(/\s/g, '')) invalidOutput()
+  return { language: body.language, fullText, segments }
+}
+
+/** Build sanitized, deduplicated proper-noun terms for Mistral Voxtral context_bias. */
+export function buildContextBiasTerms(input: {
+  projectName?: string | null
+  storyTitle?: string | null
+  memberNames?: readonly (string | null | undefined)[]
+}): string[] {
+  const candidates = [input.projectName, input.storyTitle, ...(input.memberNames ?? [])]
+  const seen = new Set<string>()
+  const terms: string[] = []
+  for (const raw of candidates) {
+    if (typeof raw !== 'string') continue
+    if (/[\x00-\x1F\x7F]/.test(raw) || raw.includes('@')) continue
+    const cleaned = raw.trim().replace(/\s+/g, ' ')
+    if (cleaned.length < 2 || cleaned.length > 64) continue
+    const key = cleaned.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    terms.push(cleaned)
+    if (terms.length >= MAX_CONTEXT_BIAS_TERMS) break
+  }
+  return terms
 }
 
 
@@ -167,8 +234,33 @@ function assertConsent(actorId: string, storyId: string, source: Awaited<ReturnT
   if (!policy || policy.policyVersion !== expectedPolicy) throw new StoryTranscriptionError(409, 'policy_changed')
   try {
     assertCapabilityGatewayGuard('asr_transcribe', { actorId, storyId, projectId: source.projectId, surface: 'formal_archive', now: (options.now ?? new Date()).toISOString(), consentRecords: source.consentRecords,
-      policy: { provider: policy.target.provider, model: policy.target.defaultModelId, region: policy.target.defaultRegion, policyVersion: policy.policyVersion, trainingOptOut: policy.evidence.trainingOptOutConfirmed, retentionDays: policy.evidence.zeroDataRetentionConfirmed ? 0 : policy.evidence.maxRetentionDaysAllowed, isLocalWorker: false } })
+      policy: { provider: policy.active.provider, model: policy.active.modelId, region: policy.active.region, policyVersion: policy.policyVersion, trainingOptOut: policy.evidence.trainingOptOutConfirmed, retentionDays: policy.evidence.zeroDataRetentionConfirmed ? 0 : policy.evidence.maxRetentionDaysAllowed, isLocalWorker: false } })
   } catch { throw new StoryTranscriptionError(403, 'consent_required') }
+}
+async function loadMistralContextBias(projectId: string, storyId: string, options: ExecutionOptions, scope: Scope): Promise<string[]> {
+  try {
+    const project = await query(options.admin.from('projects').select('name').eq('id', projectId).maybeSingle(), scope) as Row | null
+    const story = await query(options.admin.from('stories').select('title').eq('id', storyId).maybeSingle(), scope) as Row | null
+    const roles = await query(options.admin.from('project_roles').select('user_id').eq('project_id', projectId).eq('status', 'active').limit(MAX_CONTEXT_BIAS_TERMS), scope)
+    const userIds = Array.isArray(roles)
+      ? roles.map(item => (item && typeof item === 'object' ? (item as Row).user_id : null)).filter((id): id is string => typeof id === 'string' && id.length > 0)
+      : []
+    let memberNames: (string | null | undefined)[] = []
+    if (userIds.length > 0) {
+      const profiles = await query(options.admin.from('profiles').select('display_name').in('user_id', userIds).limit(MAX_CONTEXT_BIAS_TERMS), scope)
+      if (Array.isArray(profiles)) {
+        memberNames = profiles.map(item => (item && typeof item === 'object' ? (item as Row).display_name as string | null | undefined : null))
+      }
+    }
+    return buildContextBiasTerms({
+      projectName: typeof project?.name === 'string' ? project.name : null,
+      storyTitle: typeof story?.title === 'string' ? story.title : null,
+      memberNames,
+    })
+  } catch {
+    if (scope.signal.aborted) unavailable()
+    return []
+  }
 }
 async function boundedBytes(response: Response, limit: number, scope: Scope, provider: boolean): Promise<Uint8Array> {
   const fail = () => provider ? invalidOutput() : unavailable()
@@ -213,7 +305,7 @@ export async function transcribeStory(actorId: string, storyId: string, input: T
     if (status.status === 'completed') return status.review
     if (status.pendingRequestId && status.retryableRequestId !== request.requestId) throw new StoryTranscriptionError(409, 'transcription_pending')
     const source = await readSource(actorId, storyId, options, scope), asset = source.asset
-    const reservation = await scope.wait(reserveStoryTranscription(actorId, storyId, { requestId: request.requestId, revisionId: request.revisionId, expectedVersion: request.expectedVersion, consent: request.consent, sourceHash: source.sourceHash, assetId: asset.id as string, provider: policy.target.provider, model: policy.target.defaultModelId, region: policy.target.defaultRegion, policyVersion: policy.policyVersion, assetVersion: asset.version as number, assetSha256: asset.sha256 as string, assetBucket: asset.bucket as string, assetObjectKey: asset.object_key as string }, dbOptions))
+    const reservation = await scope.wait(reserveStoryTranscription(actorId, storyId, { requestId: request.requestId, revisionId: request.revisionId, expectedVersion: request.expectedVersion, consent: request.consent, sourceHash: source.sourceHash, assetId: asset.id as string, provider: policy.active.provider, model: policy.active.modelId, region: policy.active.region, policyVersion: policy.policyVersion, assetVersion: asset.version as number, assetSha256: asset.sha256 as string, assetBucket: asset.bucket as string, assetObjectKey: asset.object_key as string }, dbOptions))
     if (reservation.status === 'completed') return reservation.review
     if (reservation.status !== 'reserved') throw new StoryTranscriptionError(409, 'transcription_pending')
     leaseToken = reservation.leaseToken!
@@ -232,16 +324,32 @@ export async function transcribeStory(actorId: string, storyId: string, input: T
     await revalidate()
     const form = new FormData()
     form.set('file', new Blob([bytes as Uint8Array<ArrayBuffer>], { type: asset.mime_type as string }), 'recording.audio')
-    form.set('model_id', policy.target.defaultModelId); form.set('diarize', 'true'); form.set('timestamps_granularity', 'word'); form.set('tag_audio_events', 'true')
+    let providerUrl: string
+    let providerHeaders: Record<string, string>
+    if (policy.active.provider === 'mistral') {
+      const biasTerms = await loadMistralContextBias(source.projectId, storyId, options, scope)
+      form.set('model', policy.active.modelId)
+      form.set('timestamp_granularities', 'segment')
+      form.set('diarize', 'true')
+      for (const term of biasTerms) form.append('context_bias', term)
+      providerUrl = MISTRAL_TRANSCRIPTION_URLS[policy.active.region as 'eu' | 'us' | 'global']
+      providerHeaders = { Authorization: `Bearer ${policy.apiKey}`, 'Accept-Encoding': 'identity' }
+    } else {
+      form.set('model_id', policy.active.modelId); form.set('diarize', 'true'); form.set('timestamps_granularity', 'word'); form.set('tag_audio_events', 'true')
+      providerUrl = ELEVENLABS_TRANSCRIPTION_URL
+      providerHeaders = { 'xi-api-key': policy.apiKey, 'Accept-Encoding': 'identity' }
+    }
     outbound = true // A lost permit response is unknown; never send without its acknowledgement.
     if (!await scope.wait(beginStoryTranscription(actorId, storyId, request.requestId, leaseToken, dbOptions))) throw new StoryTranscriptionError(409, 'transcription_pending')
-    const response = await fetchOwned('https://api.elevenlabs.io/v1/speech-to-text?enable_logging=false', { method: 'POST', headers: { 'xi-api-key': env.ELEVENLABS_API_KEY!, 'Accept-Encoding': 'identity' }, body: form })
+    const response = await fetchOwned(providerUrl, { method: 'POST', headers: providerHeaders, body: form })
     const responseBytes = await boundedBytes(response, MAX_PROVIDER_BYTES, scope, true)
     let body: unknown
     try { body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(responseBytes)) } catch { invalidOutput() }
-    const transcript = parseElevenLabsTranscript(body, asset.duration_ms as number)
+    const transcript = policy.active.provider === 'mistral'
+      ? parseMistralTranscript(body, asset.duration_ms as number)
+      : parseElevenLabsTranscript(body, asset.duration_ms as number)
     await revalidate()
-    const payload: TranscriptIngestPayload = { source_hash: source.sourceHash, asset_id: asset.id as string, provider: policy.target.provider, model: policy.target.defaultModelId, region: policy.target.defaultRegion, policy_version: policy.policyVersion, local_worker: false, language: transcript.language, segments: transcript.segments }
+    const payload: TranscriptIngestPayload = { source_hash: source.sourceHash, asset_id: asset.id as string, provider: policy.active.provider, model: policy.active.modelId, region: policy.active.region, policy_version: policy.policyVersion, local_worker: false, language: transcript.language, segments: transcript.segments }
     if (request.revisionId) payload.revision_id = request.revisionId
     return await scope.wait(runStoryReview({ actorId, storyId, operation: 'ingest_transcript', requestId: request.requestId, expectedVersion: request.expectedVersion, payload: { ...payload, lease_token: leaseToken } }, dbOptions))
   } catch (error) {

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getQuickTranscriptionConfig } from '@/lib/server/quick-transcribe'
 import { getTextAiConfig } from '@/lib/server/text-ai-config'
 
 export async function GET(_request: NextRequest) {
   const textConfig = getTextAiConfig()
-  const transcriptionConfigured = Boolean(process.env.SILICONFLOW_API_KEY?.trim())
+  const transcriptionConfigured = Boolean(getQuickTranscriptionConfig())
   const contentConfigured = Boolean(textConfig)
   // Configuration is observable here; provider reachability and quality require separate probes.
   return NextResponse.json({

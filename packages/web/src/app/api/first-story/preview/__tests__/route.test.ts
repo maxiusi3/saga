@@ -12,7 +12,7 @@ jest.mock('@/lib/server/ai-runner', () => ({
   runAiTask: (...args: unknown[]) => mockRunAiTask(...args),
 }))
 
-jest.mock('@/lib/server/siliconflow-transcribe', () => ({
+jest.mock('@/lib/server/quick-transcribe', () => ({
   transcribeAudioBuffer: (...args: unknown[]) => mockTranscribeAudioBuffer(...args),
   TranscriptionConfigError: class TranscriptionConfigError extends Error {},
 }))

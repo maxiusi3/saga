@@ -4,8 +4,65 @@ import {
   SyntheticProbeResult,
 } from './cutover-readiness'
 
-export type SupportedProvider = 'elevenlabs' | 'anthropic' | 'voyage' | 'openai'
+export type SupportedProvider = 'elevenlabs' | 'mistral' | 'anthropic' | 'voyage' | 'openai'
+export type SupportedAsrProvider = 'elevenlabs' | 'mistral'
 export type SupportedCapability = 'asr_transcribe' | 'story_extract_edit' | 'story_fact_review' | 'semantic_retrieval'
+
+export interface AsrProviderSpec {
+  provider: SupportedAsrProvider
+  defaultModelId: string
+  approvedModels: readonly string[]
+  defaultRegion: string
+  allowedRegions: readonly string[]
+  apiKeyEnvVar: string
+}
+
+export interface ActiveAsrCapabilityConfig {
+  capability: 'asr_transcribe'
+  provider: SupportedAsrProvider
+  modelId: string
+  region: string
+  apiKeyEnvVar: string
+}
+
+export const APPROVED_ASR_PROVIDERS: Record<SupportedAsrProvider, AsrProviderSpec> = {
+  elevenlabs: {
+    provider: 'elevenlabs',
+    defaultModelId: 'scribe_v2',
+    approvedModels: ['scribe_v2'] as const,
+    defaultRegion: 'us',
+    allowedRegions: ['us'] as const,
+    apiKeyEnvVar: 'ELEVENLABS_API_KEY',
+  },
+  mistral: {
+    provider: 'mistral',
+    defaultModelId: 'voxtral-small-transcribe-3-1',
+    approvedModels: ['voxtral-small-transcribe-3-1', 'voxtral-mini-transcribe-3-1'] as const,
+    defaultRegion: 'eu',
+    allowedRegions: ['eu', 'us', 'global'] as const,
+    apiKeyEnvVar: 'MISTRAL_API_KEY',
+  },
+}
+
+/** Resolve the active formal ASR provider, model, and region from env; fail closed on invalid overrides. */
+export function resolveActiveAsrCapabilityConfig(
+  env: Record<string, string | undefined> = process.env,
+): ActiveAsrCapabilityConfig | null {
+  const rawProvider = env.G2_ASR_PROVIDER?.trim().toLowerCase() || 'elevenlabs'
+  if (!Object.prototype.hasOwnProperty.call(APPROVED_ASR_PROVIDERS, rawProvider)) return null
+  const spec = APPROVED_ASR_PROVIDERS[rawProvider as SupportedAsrProvider]
+  const modelId = env.G2_ASR_MODEL?.trim() || spec.defaultModelId
+  if (!spec.approvedModels.includes(modelId)) return null
+  const region = env.G2_ASR_REGION?.trim().toLowerCase() || spec.defaultRegion
+  if (!spec.allowedRegions.includes(region)) return null
+  return {
+    capability: 'asr_transcribe',
+    provider: spec.provider,
+    modelId,
+    region,
+    apiKeyEnvVar: spec.apiKeyEnvVar,
+  }
+}
 
 export interface ProviderPolicyEvidence {
   provider: SupportedProvider
@@ -66,7 +123,7 @@ export const APPROVED_CAPABILITY_CONFIG: Record<
   },
 }
 
-const SUPPORTED_PROVIDERS: readonly SupportedProvider[] = ['elevenlabs', 'anthropic', 'voyage', 'openai']
+const SUPPORTED_PROVIDERS: readonly SupportedProvider[] = ['elevenlabs', 'mistral', 'anthropic', 'voyage', 'openai']
 const CONTROL_CHAR_REGEX = /[\x00-\x1F\x7F]/
 const ISO_8601_UTC_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000 // 5 minutes
@@ -114,11 +171,13 @@ export function verifyProviderPolicyEvidence(
     errors.push('invalid_model_id')
   } else if (provider && SUPPORTED_PROVIDERS.includes(provider)) {
     const trimmedModelId = rawModelId.trim()
-    const isApprovedModel = Object.values(APPROVED_CAPABILITY_CONFIG)
+    const isApprovedCapabilityModel = Object.values(APPROVED_CAPABILITY_CONFIG)
       .filter(c => c.provider === provider)
       .some(c => c.approvedModels.includes(trimmedModelId))
+    const isApprovedAsrModel = Object.prototype.hasOwnProperty.call(APPROVED_ASR_PROVIDERS, provider)
+      && APPROVED_ASR_PROVIDERS[provider as SupportedAsrProvider].approvedModels.includes(trimmedModelId)
 
-    if (!isApprovedModel) {
+    if (!isApprovedCapabilityModel && !isApprovedAsrModel) {
       errors.push('unapproved_model_id')
     }
   }
@@ -271,27 +330,51 @@ export function loadVerifiedProviderProbeTargets(options?: {
 
   return (Object.keys(APPROVED_CAPABILITY_CONFIG) as SupportedCapability[]).map(capKey => {
     const config = APPROVED_CAPABILITY_CONFIG[capKey]
-    const evidenceKey = `${config.provider}::${config.defaultModelId}`
+    let provider: SupportedProvider = config.provider
+    let modelId = config.defaultModelId
+    let region = config.defaultRegion
+    let apiKeyEnvVar = config.apiKeyEnvVar
+
+    if (capKey === 'asr_transcribe' && env.G2_ASR_PROVIDER?.trim()) {
+      const activeAsr = resolveActiveAsrCapabilityConfig(env)
+      if (!activeAsr) {
+        return {
+          capability: config.capability,
+          provider: config.provider,
+          modelId: config.defaultModelId,
+          region: config.defaultRegion,
+          trainingOptOutConfirmed: false,
+          zeroDataRetentionConfirmed: false,
+          apiKeyConfigured: false,
+        }
+      }
+      provider = activeAsr.provider
+      modelId = activeAsr.modelId
+      region = activeAsr.region
+      apiKeyEnvVar = activeAsr.apiKeyEnvVar
+    }
+
+    const evidenceKey = `${provider}::${modelId}`
     const evidence = evidenceByKey.get(evidenceKey)
 
     let trainingOptOutConfirmed = false
     let zeroDataRetentionConfirmed = false
 
     if (evidence) {
-      const regionAllowed = evidence.allowedRegions.includes(config.defaultRegion.toLowerCase())
+      const regionAllowed = evidence.allowedRegions.includes(region.toLowerCase())
       if (regionAllowed) {
         trainingOptOutConfirmed = true
         zeroDataRetentionConfirmed = evidence.zeroDataRetentionConfirmed || evidence.maxRetentionDaysAllowed <= 7
       }
     }
 
-    const apiKeyConfigured = Boolean(env[config.apiKeyEnvVar])
+    const apiKeyConfigured = Boolean(env[apiKeyEnvVar])
 
     return {
       capability: config.capability,
-      provider: config.provider,
-      modelId: config.defaultModelId,
-      region: config.defaultRegion,
+      provider,
+      modelId,
+      region,
       trainingOptOutConfirmed,
       zeroDataRetentionConfirmed,
       apiKeyConfigured,

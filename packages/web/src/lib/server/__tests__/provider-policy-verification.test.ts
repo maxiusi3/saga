@@ -2,6 +2,7 @@ import {
   verifyProviderPolicyEvidence,
   loadVerifiedProviderProbeTargets,
   buildVerifiedSyntheticProviderProbes,
+  resolveActiveAsrCapabilityConfig,
   ProviderPolicyEvidence,
 } from '../provider-policy-verification'
 
@@ -42,6 +43,18 @@ describe('provider-policy-verification', () => {
     maxRetentionDaysAllowed: 7, // SLA <= 7 days accepted if ZDR is false
     evidenceDate: '2026-10-10T08:00:00.000Z',
     evidenceReference: 'TOS-VOYAGE-OPT-OUT-2026',
+  }
+
+  const validMistralEvidence: ProviderPolicyEvidence = {
+    provider: 'mistral',
+    accountOrOrgId: 'org-saga-mistral-zdr',
+    modelId: 'voxtral-small-transcribe-3-1',
+    allowedRegions: ['eu', 'us', 'global'],
+    trainingOptOutConfirmed: true,
+    zeroDataRetentionConfirmed: true,
+    maxRetentionDaysAllowed: 0,
+    evidenceDate: '2026-10-22T00:00:00.000Z',
+    evidenceReference: 'TICKET-MISTRAL-ZDR-2026-10',
   }
 
   describe('verifyProviderPolicyEvidence', () => {
@@ -414,6 +427,97 @@ describe('provider-policy-verification', () => {
       expect(elProbe.status).toBe('ready_for_live_probe')
       expect(elProbe.policyCompliant).toBe(true)
       expect(elProbe.readyForLiveProbe).toBe(true)
+    })
+  })
+
+  describe('Mistral Voxtral ASR registry and verification', () => {
+    it('accepts approved Mistral transcription models and rejects unapproved models or 30-day default retention', () => {
+      expect(verifyProviderPolicyEvidence(validMistralEvidence, { now: BASE_TIME, targetRegion: 'eu' }).valid).toBe(true)
+      expect(
+        verifyProviderPolicyEvidence(
+          { ...validMistralEvidence, modelId: 'voxtral-mini-transcribe-3-1', allowedRegions: ['eu'] },
+          { now: BASE_TIME, targetRegion: 'eu' },
+        ).valid,
+      ).toBe(true)
+      expect(
+        verifyProviderPolicyEvidence(
+          { ...validMistralEvidence, modelId: 'mistral-large-latest' },
+          { now: BASE_TIME },
+        ),
+      ).toMatchObject({ valid: false, errors: expect.arrayContaining(['unapproved_model_id']) })
+      expect(
+        verifyProviderPolicyEvidence(
+          { ...validMistralEvidence, zeroDataRetentionConfirmed: false, maxRetentionDaysAllowed: 30 },
+          { now: BASE_TIME },
+        ),
+      ).toMatchObject({ valid: false, errors: expect.arrayContaining(['retention_sla_unverified']) })
+    })
+
+    it('resolves active ASR provider configuration and fails closed on invalid overrides', () => {
+      expect(resolveActiveAsrCapabilityConfig({})).toEqual({
+        capability: 'asr_transcribe',
+        provider: 'elevenlabs',
+        modelId: 'scribe_v2',
+        region: 'us',
+        apiKeyEnvVar: 'ELEVENLABS_API_KEY',
+      })
+      expect(resolveActiveAsrCapabilityConfig({ G2_ASR_PROVIDER: 'mistral' })).toEqual({
+        capability: 'asr_transcribe',
+        provider: 'mistral',
+        modelId: 'voxtral-small-transcribe-3-1',
+        region: 'eu',
+        apiKeyEnvVar: 'MISTRAL_API_KEY',
+      })
+      expect(
+        resolveActiveAsrCapabilityConfig({
+          G2_ASR_PROVIDER: 'mistral',
+          G2_ASR_MODEL: 'voxtral-mini-transcribe-3-1',
+          G2_ASR_REGION: 'global',
+        }),
+      ).toEqual({
+        capability: 'asr_transcribe',
+        provider: 'mistral',
+        modelId: 'voxtral-mini-transcribe-3-1',
+        region: 'global',
+        apiKeyEnvVar: 'MISTRAL_API_KEY',
+      })
+      expect(resolveActiveAsrCapabilityConfig({ G2_ASR_PROVIDER: 'unknown' })).toBeNull()
+      expect(resolveActiveAsrCapabilityConfig({ G2_ASR_PROVIDER: 'mistral', G2_ASR_MODEL: 'scribe_v2' })).toBeNull()
+      expect(resolveActiveAsrCapabilityConfig({ G2_ASR_PROVIDER: 'mistral', G2_ASR_REGION: 'ap-east-1' })).toBeNull()
+    })
+
+    it('evaluates Mistral probe targets when G2_ASR_PROVIDER=mistral and fails closed on invalid provider', () => {
+      const probes = buildVerifiedSyntheticProviderProbes({
+        env: {
+          G2_ASR_PROVIDER: 'mistral',
+          MISTRAL_API_KEY: 'sk-mistral-verified',
+          PROVIDER_POLICY_EVIDENCE_JSON: JSON.stringify([validMistralEvidence]),
+        },
+        now: BASE_TIME,
+      })
+      expect(probes.find(p => p.capability === 'asr_transcribe')).toMatchObject({
+        provider: 'mistral',
+        modelId: 'voxtral-small-transcribe-3-1',
+        policyCompliant: true,
+        readyForLiveProbe: true,
+        status: 'ready_for_live_probe',
+      })
+
+      const invalidTargets = loadVerifiedProviderProbeTargets({
+        env: {
+          G2_ASR_PROVIDER: 'invalid-provider',
+          ELEVENLABS_API_KEY: 'sk-live-key',
+          PROVIDER_POLICY_EVIDENCE_JSON: JSON.stringify([validElevenLabsEvidence, validMistralEvidence]),
+        },
+        now: BASE_TIME,
+      })
+      expect(invalidTargets.find(t => t.capability === 'asr_transcribe')).toMatchObject({
+        provider: 'elevenlabs',
+        modelId: 'scribe_v2',
+        trainingOptOutConfirmed: false,
+        zeroDataRetentionConfirmed: false,
+        apiKeyConfigured: false,
+      })
     })
   })
 })
