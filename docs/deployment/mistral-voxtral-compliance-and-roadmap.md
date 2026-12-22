@@ -87,23 +87,45 @@ MISTRAL_API_KEY=REPLACE_WITH_PRODUCTION_KEY
 G2_ASR_POLICY_EVIDENCE='{"provider":"mistral","accountOrOrgId":"...","modelId":"voxtral-small-transcribe-3-1","allowedRegions":["eu"],"trainingOptOutConfirmed":true,"zeroDataRetentionConfirmed":true,"maxRetentionDaysAllowed":0,"evidenceDate":"2026-12-22T00:00:00.000Z","evidenceReference":"MISTRAL-ZDR-TICKET-..."}'
 ```
 
-- 配置 `MISTRAL_API_KEY` 后，快速转写链路（`/api/ai/transcribe`、`/api/first-story/preview`、`/api/ai/health`）会自动优先切换至 Mistral Voxtral 3.1，默认使用 **`global` 端点（`https://api.mistral.ai`）** 以直接兼容 **Mistral Free 免费层级（无 ZDR）**；可通过可选环境变量 `ASR_PROVIDER=siliconflow`、`MISTRAL_ASR_MODEL`、`MISTRAL_ASR_REGION`（`global` / `eu` / `us`）显式覆盖，未设置 `MISTRAL_API_KEY` 时继续回退 SiliconFlow。
+- 配置 `MISTRAL_API_KEY` 后，快速转写链路（`/api/ai/transcribe`、`/api/first-story/preview`、`/api/ai/health`）会自动优先切换至 Mistral Voxtral 3.1，默认使用 **`global` 端点（`https://api.mistral.ai`）** 以直接兼容 **Mistral Free 免费层级（无 ZDR）**；若同时配置了 `SILICONFLOW_API_KEY` 且未显式固定 `ASR_PROVIDER=mistral`，遇到 `429`/`402` 会零重试快速回退 SiliconFlow，遇到 `5xx`/网络故障会在主重试耗尽后自动回退。
 - 正式归档转写（`/api/stories/[storyId]/transcribe`）**故意保持 fail-closed**：在升级 Pay-as-you-go、开启 ZDR 并填好 `G2_ASR_POLICY_EVIDENCE` 前，不会向 Mistral 发起正式归档请求；不设置 `G2_ASR_PROVIDER` 时，继续兼容原有的 `elevenlabs` / `scribe_v2` / `us`。
 - 切换 `G2_ASR_PROVIDER`、`G2_ASR_MODEL`、`G2_ASR_REGION` 或 `accountOrOrgId` 任一字段时，`policyVersion` 哈希会自动变化，迫使用户对新服务商与处理区域重新显式勾选同意。
 - 切换 `mistral` 后，服务端会自动以 best-effort 方式将项目名、故事标题与活跃成员 `display_name`（绝不包含邮箱）作为 `context_bias` 热词传给 Voxtral 3.1。
 
 ---
 
-## 3. D4 — 远期路线图：搁置 `fishaudio/fish-realtime`
+## 3. 有声传记 TTS（`voxtral-mini-tts-3-1` · `/api/stories/[storyId]/tts`）
+
+- 已通过 [story-tts.ts](file:///Users/eat/Documents/eatpotato/saga传奇/packages/web/src/lib/server/story-tts.ts) 与 [route.ts](file:///Users/eat/Documents/eatpotato/saga传奇/packages/web/src/app/api/stories/[storyId]/tts/route.ts) 接入 `/v1/audio/speech`，支持预设音色（`preset`）与同故事已校验录音的零样本声音克隆（`story_audio_clone`）。
+- **硬性合规门槛**：复用 Mistral **Pay-as-you-go + ZDR** 边界，**强制要求 `zeroDataRetentionConfirmed: true` 且 `trainingOptOutConfirmed: true`**（免费层级或非 ZDR 7 天留存凭证一律 fail-closed 拦截）；同时复用故事权限、删除墓碑与 SHA-256 源校验。
+- 启用方式：完成 §2.1 ZDR 开通后，配置 `G2_TTS_ENABLED=true`、`G2_TTS_POLICY_EVIDENCE`（或放入 `PROVIDER_POLICY_EVIDENCE_JSON` 数组），即可立即开启：
+
+```json
+{
+  "provider": "mistral",
+  "accountOrOrgId": "REPLACE_WITH_MISTRAL_ORG_ID",
+  "modelId": "voxtral-mini-tts-3-1",
+  "allowedRegions": ["eu"],
+  "trainingOptOutConfirmed": true,
+  "zeroDataRetentionConfirmed": true,
+  "maxRetentionDaysAllowed": 0,
+  "evidenceDate": "2026-12-22T00:00:00.000Z",
+  "evidenceReference": "MISTRAL-ZDR-TICKET-REPLACE_ME"
+}
+```
+
+---
+
+## 4. D4 — 远期路线图：搁置 `fishaudio/fish-realtime`
 
 **当前决策**：**暂不投入研发接入**，仅作为远期“实时语音通话采访官”方向的技术储备。
 
-### 3.1 搁置原因
+### 4.1 搁置原因
 
 - **定位错配**：`fishaudio/fish-realtime`（`Realtime1-Mini` 35B-A3B + `Realtime1-Mini-ATD` 4B 轮次检测）面向**全双工实时语音对话 Agent**，而非带说话人分离与归档级合规约束的离线转录 ASR。
 - **基础设施冲突**：ATD 模块需 **8–12 GB VRAM**，完整推理 + TTS 管线需 **32–48 GB+ VRAM** 常驻 GPU，无法部署在当前 Vercel Serverless 架构上。
 - **商业授权门槛**：社区协议对年营收超过 \$50 万或对外托管 API 场景需另购企业授权。
 
-### 3.2 重启评估触发条件
+### 4.2 重启评估触发条件
 
 当 UR Saga 从当前的文本版实时追问（`/api/ai/realtime-prompt`）升级为**双向语音通话 AI 采访官**，且已具备独立 GPU 推理节点（或第三方托管低延迟实时推理）时，优先重新评估 `Realtime1-Mini-ATD` 用于区分长辈“思考停顿”与“发言结束”，减少 AI 抢话。

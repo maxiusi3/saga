@@ -6,7 +6,56 @@ import {
 
 export type SupportedProvider = 'elevenlabs' | 'mistral' | 'anthropic' | 'voyage' | 'openai'
 export type SupportedAsrProvider = 'elevenlabs' | 'mistral'
+export type SupportedTtsProvider = 'mistral'
 export type SupportedCapability = 'asr_transcribe' | 'story_extract_edit' | 'story_fact_review' | 'semantic_retrieval'
+
+export interface TtsProviderSpec {
+  provider: SupportedTtsProvider
+  defaultModelId: string
+  approvedModels: readonly string[]
+  defaultRegion: string
+  allowedRegions: readonly string[]
+  apiKeyEnvVar: string
+}
+
+export interface ActiveTtsCapabilityConfig {
+  capability: 'tts_synthesize'
+  provider: SupportedTtsProvider
+  modelId: string
+  region: string
+  apiKeyEnvVar: string
+}
+
+export const APPROVED_TTS_PROVIDERS: Record<SupportedTtsProvider, TtsProviderSpec> = {
+  mistral: {
+    provider: 'mistral',
+    defaultModelId: 'voxtral-mini-tts-3-1',
+    approvedModels: ['voxtral-mini-tts-3-1'] as const,
+    defaultRegion: 'eu',
+    allowedRegions: ['eu', 'us', 'global'] as const,
+    apiKeyEnvVar: 'MISTRAL_API_KEY',
+  },
+}
+
+/** Resolve the active ZDR-gated audiobook TTS provider, model, and region; fail closed on invalid overrides. */
+export function resolveActiveTtsCapabilityConfig(
+  env: Record<string, string | undefined> = process.env,
+): ActiveTtsCapabilityConfig | null {
+  const rawProvider = env.G2_TTS_PROVIDER?.trim().toLowerCase() || 'mistral'
+  if (!Object.prototype.hasOwnProperty.call(APPROVED_TTS_PROVIDERS, rawProvider)) return null
+  const spec = APPROVED_TTS_PROVIDERS[rawProvider as SupportedTtsProvider]
+  const modelId = env.G2_TTS_MODEL?.trim() || spec.defaultModelId
+  if (!spec.approvedModels.includes(modelId)) return null
+  const region = env.G2_TTS_REGION?.trim().toLowerCase() || env.G2_ASR_REGION?.trim().toLowerCase() || spec.defaultRegion
+  if (!spec.allowedRegions.includes(region)) return null
+  return {
+    capability: 'tts_synthesize',
+    provider: spec.provider,
+    modelId,
+    region,
+    apiKeyEnvVar: spec.apiKeyEnvVar,
+  }
+}
 
 export interface AsrProviderSpec {
   provider: SupportedAsrProvider
@@ -176,8 +225,10 @@ export function verifyProviderPolicyEvidence(
       .some(c => c.approvedModels.includes(trimmedModelId))
     const isApprovedAsrModel = Object.prototype.hasOwnProperty.call(APPROVED_ASR_PROVIDERS, provider)
       && APPROVED_ASR_PROVIDERS[provider as SupportedAsrProvider].approvedModels.includes(trimmedModelId)
+    const isApprovedTtsModel = Object.prototype.hasOwnProperty.call(APPROVED_TTS_PROVIDERS, provider)
+      && APPROVED_TTS_PROVIDERS[provider as SupportedTtsProvider].approvedModels.includes(trimmedModelId)
 
-    if (!isApprovedCapabilityModel && !isApprovedAsrModel) {
+    if (!isApprovedCapabilityModel && !isApprovedAsrModel && !isApprovedTtsModel) {
       errors.push('unapproved_model_id')
     }
   }

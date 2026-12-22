@@ -3,6 +3,7 @@ import {
   loadVerifiedProviderProbeTargets,
   buildVerifiedSyntheticProviderProbes,
   resolveActiveAsrCapabilityConfig,
+  resolveActiveTtsCapabilityConfig,
   ProviderPolicyEvidence,
 } from '../provider-policy-verification'
 
@@ -518,6 +519,32 @@ describe('provider-policy-verification', () => {
         zeroDataRetentionConfirmed: false,
         apiKeyConfigured: false,
       })
+    })
+
+    it('accepts approved Mistral TTS model and resolves TTS configuration fail-closed', () => {
+      expect(
+        verifyProviderPolicyEvidence(
+          { ...validMistralEvidence, modelId: 'voxtral-mini-tts-3-1', allowedRegions: ['eu'] },
+          { now: BASE_TIME, targetRegion: 'eu' },
+        ).valid,
+      ).toBe(true)
+
+      expect(resolveActiveTtsCapabilityConfig({})).toEqual({
+        capability: 'tts_synthesize',
+        provider: 'mistral',
+        modelId: 'voxtral-mini-tts-3-1',
+        region: 'eu',
+        apiKeyEnvVar: 'MISTRAL_API_KEY',
+      })
+      expect(
+        resolveActiveTtsCapabilityConfig({ G2_ASR_REGION: 'us' }),
+      ).toMatchObject({ region: 'us' })
+      expect(
+        resolveActiveTtsCapabilityConfig({ G2_TTS_REGION: 'global', G2_ASR_REGION: 'eu' }),
+      ).toMatchObject({ region: 'global' })
+      expect(resolveActiveTtsCapabilityConfig({ G2_TTS_PROVIDER: 'elevenlabs' })).toBeNull()
+      expect(resolveActiveTtsCapabilityConfig({ G2_TTS_MODEL: 'mistral-large-latest' })).toBeNull()
+      expect(resolveActiveTtsCapabilityConfig({ G2_TTS_REGION: 'ap-east-1' })).toBeNull()
     })
   })
 })
