@@ -6,6 +6,7 @@ import type { ReviewState } from '@/lib/story-review-contract'
 
 jest.mock('@/lib/story-review-client', () => ({ readStoryReview: jest.fn(), writeStoryReview: jest.fn() }))
 jest.mock('../StoryTranscriptionControl', () => ({ StoryTranscriptionControl: ({onBusyChange}:{onBusyChange:(busy:boolean)=>void}) => <button onClick={()=>onBusyChange(true)}>Start test transcription</button> }))
+jest.mock('../StoryTtsControl', () => ({ StoryTtsControl: () => null }))
 const read = jest.mocked(readStoryReview), write = jest.mocked(writeStoryReview)
 const owner = '11111111-1111-4111-8111-111111111111'
 const revisionId = '22222222-2222-4222-8222-222222222222'

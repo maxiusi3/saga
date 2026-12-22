@@ -6,6 +6,7 @@ import { readStoryReview, writeStoryReview } from '@/lib/story-review-client'
 import { reviewCopy } from './story-review-copy'
 import { StoryTranscriptionControl } from './StoryTranscriptionControl'
 import { StoryAiEditControl } from './StoryAiEditControl'
+import { StoryTtsControl } from './StoryTtsControl'
 
 const button = 'min-h-11 rounded-md border border-stone-300 px-3 py-2 text-sm font-medium text-stone-800 hover:bg-stone-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-40'
 const primary = `${button} border-emerald-800 bg-emerald-800 text-white hover:bg-emerald-900`
@@ -77,6 +78,7 @@ export function StoryReviewPanel({storyId,actorId,locale='en'}:{storyId:string;a
     {!loading&&state&&<>
       <StoryTranscriptionControl storyId={storyId} actorId={actorId} locale={locale} revision={revision} disabled={busy||aiEditing||!!retry||needsReload||state.sourceChanged} onBusyChange={setTranscribing} onSaved={()=>void load()} />
       <StoryAiEditControl storyId={storyId} actorId={actorId} locale={locale} revision={revision} disabled={busy||transcribing||!!retry||needsReload||state.sourceChanged} onBusyChange={setAiEditing} onSaved={()=>void load()} />
+      <StoryTtsControl storyId={storyId} actorId={actorId} locale={locale} hasAudioSource={Boolean(state.transcript?.asset_id)} hasText={Boolean(state.transcript?.segments.length||revision?.body)} disabled={busy||transcribing||aiEditing||!!retry||needsReload||state.sourceChanged} />
       {!revision&&<div className="space-y-3"><p className="text-stone-700">{copy.empty}</p><button className={primary} disabled={locked} onClick={()=>mutate('prepare')}>{copy.prepare}</button></div>}
       {state.sourceChanged&&<div role="alert" className="space-y-3 rounded-md bg-amber-50 p-3"><p>{copy.changed}</p><button className={button} disabled={locked} onClick={()=>mutate('prepare')}>{copy.prepare}</button></div>}
       {state.transcript&&<div className="space-y-3"><p className="text-sm font-medium text-stone-700">{state.transcript.alignment_status==='legacy_unaligned'?copy.imported:state.transcript.alignment_status==='human_corrected'?copy.corrected:copy.aligned}</p>
